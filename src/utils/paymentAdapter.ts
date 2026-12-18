@@ -17,12 +17,52 @@ export interface ProcessorMeta {
 
 export const PAYMENT_PROCESSORS: ProcessorMeta[] = [
   {
+    id: 'paypal',
+    name: 'PayPal Commerce (Starter)',
+    typeLabel: 'Wallet & Card',
+    feePct: 0.0349,
+    feeFixedUsd: 0.49,
+    freezeRiskNote: 'Instant PayPal Business / Checkout wallet & card starter with zero monthly platform fee.',
+  },
+  {
+    id: 'polar',
+    name: 'Polar (polar.sh)',
+    typeLabel: 'Merchant of Record',
+    feePct: 0.04,
+    feeFixedUsd: 0.4,
+    freezeRiskNote: 'Open-source friendly SaaS Merchant of Record handling global sales tax, VAT, and instant payouts.',
+  },
+  {
+    id: 'creem',
+    name: 'Creem (creem.io)',
+    typeLabel: 'Merchant of Record',
+    feePct: 0.039,
+    feeFixedUsd: 0.4,
+    freezeRiskNote: 'Lightweight global Merchant of Record built for bootstrapped SaaS & AI tools.',
+  },
+  {
     id: 'paddle',
     name: 'Paddle',
     typeLabel: 'Merchant of Record',
     feePct: 0.05,
     feeFixedUsd: 0.5,
     freezeRiskNote: 'Enterprise SaaS Merchant of Record covering tax remittance & chargeback defense.',
+  },
+  {
+    id: 'fastspring',
+    name: 'FastSpring',
+    typeLabel: 'Merchant of Record',
+    feePct: 0.059,
+    feeFixedUsd: 0.0,
+    freezeRiskNote: 'Full-service B2B/SaaS Merchant of Record for high-ticket lifetime & annual licensing.',
+  },
+  {
+    id: 'dodo',
+    name: 'Dodo Payments',
+    typeLabel: 'Merchant of Record',
+    feePct: 0.04,
+    feeFixedUsd: 0.4,
+    freezeRiskNote: 'Developer-first Merchant of Record supporting global cards, UPI, and instant tax compliance.',
   },
   {
     id: 'square',
@@ -39,14 +79,6 @@ export const PAYMENT_PROCESSORS: ProcessorMeta[] = [
     feePct: 0.029,
     feeFixedUsd: 0.3,
     freezeRiskNote: 'Bank-underwritten dedicated merchant gateway ideal for high-ticket $699 Lifetime licenses.',
-  },
-  {
-    id: 'paypal',
-    name: 'PayPal Commerce',
-    typeLabel: 'Wallet & Card',
-    feePct: 0.0349,
-    feeFixedUsd: 0.49,
-    freezeRiskNote: 'Global buyer wallet + Venmo + guest card checkout.',
   },
 ];
 

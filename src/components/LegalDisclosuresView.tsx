@@ -69,10 +69,10 @@ export const LegalDisclosuresView: React.FC = () => {
 
         <article className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-2.5">
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
-            5. State Probate Court Waiting Periods, Overbids &amp; Auction Rules
+            5. State Probate Court Waiting Periods &amp; Fiduciary Authority
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            Probate real estate authority varies by jurisdiction: Independent Administration states may permit direct executor execution once Letters Testamentary/Administration are issued, while Dependent/Court-Supervised dockets (e.g., CA Probate Code §§ 10300+, NY Surrogate&apos;s Court, NC upset-bid windows) impose appraisal minimums, creditor notice periods (typically 3–6 months), and open-court confirmation overbid hearings. Always verify fiduciary authority and county auction deposit rules with licensed title counsel.
+            Probate real estate authority varies by jurisdiction: Independent Administration states may permit direct executor execution once Letters Testamentary/Administration are issued, while Dependent/Court-Supervised dockets (e.g., CA Probate Code §§ 10300+, NY Surrogate&apos;s Court) impose appraisal minimums, creditor notice periods (typically 3–6 months), and formal court confirmation orders. Always verify fiduciary authority with licensed title counsel.
           </p>
         </article>
 
@@ -92,7 +92,7 @@ export const LegalDisclosuresView: React.FC = () => {
           7. Public Record, Automated Weekday Sync &amp; Mapping Attribution
         </h2>
         <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-          County probate filings, tax assessments, parcel geometries, and sheriff/probate auction schedules originate from public county clerk and tax assessor dockets and are synced and purged for closed sales automatically Monday–Friday at 11:00 AM ET and 3:00 PM ET. Mapping, geocoding, satellite imagery, and turn-by-turn routing are powered by open-source Leaflet, OpenStreetMap, Nominatim, OSRM, and Esri World Imagery. Third-party listing reference links remain the property of their respective portals.
+          County probate filings, tax assessments, and parcel geometries originate from public county clerk and tax assessor dockets and are synced and purged for closed sales automatically Monday–Friday across US time zones. Mapping, geocoding, satellite imagery, and turn-by-turn routing are powered by open-source Leaflet, OpenStreetMap, Nominatim, OSRM, and Esri World Imagery. Third-party listing reference links remain the property of their respective portals.
         </p>
       </section>
     </div>

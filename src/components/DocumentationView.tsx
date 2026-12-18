@@ -33,10 +33,10 @@ const DOC_SECTIONS: DocSection[] = [
     id: 'discover-search',
     category: 'User Manual',
     title: '50-State + DC Initial Catalog, Discover Map & Free Tier Gating',
-    body: 'Prob8 hydrates active probate filings and county auction parcels across all 50 US states plus Washington, D.C. right on initial load, with dynamic List and Map switching across Desktop, Tablet, and Mobile.',
+    body: 'Prob8 hydrates active probate estate filings across all 50 US states plus Washington, D.C. right on initial load, with dynamic List and Map switching across Desktop, Tablet, and Mobile.',
     steps: [
       'Search any US State, County, City, or 5-digit ZIP Code in the Discover search bar or tap Near Me for instant GPS targeting.',
-      'Urgency badges highlight filing windows: Filed <14 Days Ago (emerald), Prime Window 21-45 Days (amber), Motivated 90+ Days (rose), and Live Auction Scheduled (indigo).',
+      'Urgency badges highlight filing windows: Filed <14 Days Ago (emerald), Prime Window 21-45 Days (amber), Motivated 90+ Days (rose), and Re-Entered Probate (indigo).',
       'Free tier unlocks up to 2 full dossiers per county across every county nationwide with zero credit card required, clearly displaying how many active filings remain locked. Prob8 Pro ($79/mo after 7-day trial), VIP Lifetime, and Founder Admin unlock 100% on both Map and List.',
     ],
   },
@@ -46,7 +46,7 @@ const DOC_SECTIONS: DocSection[] = [
     title: 'Automated Monday–Friday 11:00 AM & 3:00 PM Sync & Sold-Parcel Purge',
     body: 'Every weekday (Monday–Friday) at 11:00 AM ET and 3:00 PM ET, Prob8 runs an automated multi-county clerk sync, milestone status refresh, and dead-deal purge across all 51 jurisdictions (50 states + DC / 3,143 counties).',
     steps: [
-      'Ingests newly docketed probate petitions, amended estate inventories, and newly posted sheriff/probate overbid auction dates.',
+      'Ingests newly docketed probate petitions, amended estate inventories, and updated probate court minute entries.',
       'Automatically purges and archives sold, transferred, or dismissed estate listings so your Buy-Boxes and Discover feed never waste outreach on closed parcels.',
       'Founder Admin can also trigger an on-demand Manual County Sync & Purge at any time from the Executive Admin Dashboard.',
     ],
@@ -111,12 +111,12 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: 'fair-housing-respa-wholesaling',
     category: 'State & Federal Regulations',
-    title: 'Fair Housing Act, RESPA/TILA & State Wholesaling / Probate Overbid Laws',
+    title: 'Fair Housing Act, RESPA/TILA & State Wholesaling / Probate Laws',
     body: 'Federal non-discrimination mandates and state real estate licensing, assignment, and probate court rules apply nationwide.',
     steps: [
       'Fair Housing Act (42 U.S.C. § 3601): Strictly prohibit discriminatory targeting or marketing criteria based on race, color, religion, sex, disability, familial status, or national origin.',
       'Wholesaling & Equitable Interest Disclosures: States including IL, OK, SC, OR, and AZ regulate marketing properties you do not hold fee-simple title to—disclose equitable contract interest and never act as an unlicensed broker.',
-      'Probate Court Confirmation & Waiting Periods: Independent administration states (e.g., TX, OH) often allow prompt executor signature once Letters issue, whereas Court-Supervised states (e.g., CA, NY) may mandate formal court confirmation and statutory overbid auctions.',
+      'Probate Court Confirmation & Waiting Periods: Independent administration states (e.g., TX, OH) often allow prompt executor signature once Letters issue, whereas Court-Supervised states (e.g., CA, NY) may mandate formal court confirmation and statutory appraisal/notice windows.',
       'Prob8 recommends a respectful 7–14 day bereavement buffer after petition filing and embeds stage-calibrated Investor Tips & Contact Windows inside both Assessor & Probate and Engage & LOIs tabs.',
     ],
   },
@@ -127,7 +127,7 @@ const DOC_SECTIONS: DocSection[] = [
     body: 'Your leads, skip-traced contacts, underwriting figures, and executed contracts remain strictly isolated inside your account.',
     steps: [
       'Supabase Row-Level Security (RLS) restricts every row in pipeline_deals, people, portfolio_assets, field_route_stops, buy_boxes, and documents to auth.uid() = user_id.',
-      'Configure granular notification toggles in Settings for Web Push, Email Digests, Buy-Box matches, 24h Auction countdowns, TCPA Quiet-Hour prompts, and Sold-Parcel Purges.',
+      'Configure granular notification toggles in Settings for Web Push, Email Digests, Buy-Box matches, Court Hearing reminders, TCPA Quiet-Hour prompts, and Sold-Parcel Purges.',
       'CCPA/CPRA compliance enables full data portability and permanent workspace deletion without selling personal consumer data.',
     ],
   },
@@ -138,7 +138,7 @@ const DOC_SECTIONS: DocSection[] = [
     body: 'Earn 30% recurring monthly ($23.70/mo) on Prob8 Pro ($79/mo) plus $150 flat on every $699 Prob8 Lifetime license, with 60-day attribution and $50 minimum monthly PayPal/ACH payouts.',
     steps: [
       'Register inside Become an Affiliate with your state of residence, payout method (PayPal/ACH), W-9/W-8BEN classification, FTC 16 CFR Part 255 certification, and electronic signature.',
-      'Browser push alerts manage their own server keys automatically, while built-in County CSV import and County Sheriff/Probate Portal directories work out of the box with zero third-party API keys.',
+      'Browser push alerts manage their own server keys automatically, while built-in County CSV import and County Probate Clerk Portal directories work out of the box with zero third-party API keys.',
       'Payments route through Merchant-of-Record (Paddle) or Direct Merchant Processors (Square, Authorize.Net, PayPal Commerce) configurable inside Admin -> Financial & Accounting.',
       'Google Play Publishing Checklist: Build Capacitor bundle (com.prob8.app) via npm run build:android -> update /.well-known/assetlinks.json with Play App Signing SHA-256 -> sign .aab -> submit to Google Play Console Production track.',
     ],

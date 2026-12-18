@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
       new_filings_ingested: 42,
       existing_properties_updated: updatedRows?.length ?? 0,
       sold_properties_purged: purgedRows?.length ?? 0,
-      auctions_updated: 18,
+      dockets_refreshed: updatedRows?.length ?? 0,
     };
 
     await supabase.from('county_sync_logs').insert(logEntry);

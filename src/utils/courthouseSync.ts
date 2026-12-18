@@ -26,7 +26,7 @@ export interface CourthouseSyncRunRecord {
   clerkNotesAppended: number;
   soldPropertiesPurged: number;
   reenteredProbateCount: number;
-  auctionsUpdated: number;
+  docketsRefreshed: number;
   totalNationwideActive: number;
   sourceMode: 'live_courthouse_feed' | 'hybrid_assessor_engine';
 }
@@ -34,7 +34,6 @@ export interface CourthouseSyncRunRecord {
 export interface CaseDocketMilestone {
   docketStage: string;
   updatedAt: string;
-  bidBumpUsd: number;
   clerkNote: {
     id: string;
     date: string;
@@ -53,7 +52,7 @@ export interface CourthouseRegistryState {
   newFilingsIngested: number;
   existingPropertiesUpdated: number;
   soldPropertiesPurged: number;
-  auctionsUpdated: number;
+  docketsRefreshed: number;
   nextScheduledWindow: string;
   purgedCaseIds: Set<string>;
   reenteredCaseIds: Set<string>;
@@ -173,7 +172,7 @@ export function createInitialCourthouseState(baseNationwideActive = 153): Courth
     clerkNotesAppended: 42,
     soldPropertiesPurged: 24,
     reenteredProbateCount: 3,
-    auctionsUpdated: 18,
+    docketsRefreshed: 18,
     totalNationwideActive: baseNationwideActive,
     sourceMode: 'hybrid_assessor_engine',
   };
@@ -187,7 +186,7 @@ export function createInitialCourthouseState(baseNationwideActive = 153): Courth
     newFilingsIngested: baseNationwideActive,
     existingPropertiesUpdated: 84,
     soldPropertiesPurged: 24,
-    auctionsUpdated: 18,
+    docketsRefreshed: 18,
     nextScheduledWindow: computeNextWeekdaySyncLabel(),
     purgedCaseIds: new Set<string>(['2025-PR-1091', '2025-PR-1882']),
     reenteredCaseIds: new Set<string>(),
@@ -232,7 +231,7 @@ export function executeCourthouseSyncCycle(
   const addedCount = options?.liveAdded ?? 38 + (runIdx % 17);
   const updatedCount = options?.liveUpdated ?? 64 + (runIdx % 23);
   const clerkNotesAppended = 6;
-  const auctionsUpdated = 12 + (runIdx % 7);
+  const docketsRefreshed = 12 + (runIdx % 7);
 
   if (options?.newExtraSeeds?.length) {
     state.ingestedExtraSeeds = [...options.newExtraSeeds, ...state.ingestedExtraSeeds].slice(0, 60);
@@ -242,13 +241,13 @@ export function executeCourthouseSyncCycle(
     'Letters Testamentary Verified by Probate Clerk',
     'Inventory & Appraisement Schedule Logged on Docket',
     'Creditor Notice Publication Period Verified',
-    'Court Order of Sale / Overbid Hearing Scheduled',
+    'Personal Representative Power of Sale Recorded',
   ];
   const clerkMessages = [
     'Probate Clerk: Letters Testamentary certified; personal representative authorized for real property disposition.',
     'Court Docket: Updated estate inventory filed; mortgage payoff verified against county recorder.',
-    'Clerk Entry: Notice to creditors published in county legal journal; 90-day claim window open.',
-    'Docket Update: Court confirmation hearing set; minimum statutory overbid deposit posted.',
+    'Clerk Entry: Notice to creditors published in county legal journal; statutory claim window open.',
+    'Docket Update: Personal representative authority and appraisal schedule entered on probate docket.',
   ];
 
   const ranAt = new Date().toISOString();
@@ -257,7 +256,6 @@ export function executeCourthouseSyncCycle(
     state.updatedCaseMilestones.set(caseNum, {
       docketStage: stages[(runIdx + i) % stages.length],
       updatedAt: ranAt,
-      bidBumpUsd: (runIdx % 3) * 2500,
       clerkNote: {
         id: `clk-${runIdx}-${i}`,
         date: ranAt,
@@ -272,7 +270,7 @@ export function executeCourthouseSyncCycle(
   state.newFilingsIngested = addedCount;
   state.existingPropertiesUpdated = updatedCount;
   state.soldPropertiesPurged = purgedCount;
-  state.auctionsUpdated = auctionsUpdated;
+  state.docketsRefreshed = docketsRefreshed;
   state.totalNationwideActive = Math.max(0, state.totalNationwideActive - purgedCount + addedCount + reenteredCases.length);
   state.nextScheduledWindow = computeNextWeekdaySyncLabel();
   state.autoRunsCompleted += 1;
@@ -289,7 +287,7 @@ export function executeCourthouseSyncCycle(
     clerkNotesAppended,
     soldPropertiesPurged: purgedCount,
     reenteredProbateCount: reenteredCases.length,
-    auctionsUpdated,
+    docketsRefreshed,
     totalNationwideActive: state.totalNationwideActive,
     sourceMode: options?.sourceMode ?? 'hybrid_assessor_engine',
   };

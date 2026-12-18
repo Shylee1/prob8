@@ -28,18 +28,44 @@ import type {
 import { sanitizeEmail, sanitizeText } from '../utils/sanitizer';
 
 export const FOUNDER_ADMIN_EMAIL = 'busapower07@gmail.com';
-const WORKSPACE_KEY_PREFIX = 'prob8_workspace_v2_';
-const AUTH_REGISTRY_KEY = 'prob8_registered_users_v2';
 const ACTIVE_SESSION_KEY = 'prob8_active_session_email_v2';
-const PROMO_CODES_KEY = 'prob8_promo_codes_v2';
-const AFFILIATES_KEY = 'prob8_affiliates_v3';
-const CUSTOM_INTEGRATIONS_KEY = 'prob8_custom_integrations_v2';
-const PAYMENT_SETTINGS_KEY = 'prob8_payment_settings_v2';
-const LEDGER_TRANSACTIONS_KEY = 'prob8_ledger_transactions_v2';
-const SUPPORT_TICKETS_KEY = 'prob8_support_tickets_v1';
-const PARTNER_PORTFOLIOS_KEY = 'prob8_partner_portfolios_v1';
-const INTEGRATION_REQUESTS_KEY = 'prob8_integration_requests_v1';
-const STAGED_AFFILIATE_BATCHES_KEY = 'prob8_staged_affiliate_batches_v1';
+
+// Client in-memory state hydrated directly from /api/workspace/bootstrap (PostgreSQL / durable server store)
+let memoryUsersCache: RegisteredUserRecord[] | null = null;
+const memoryWorkspaceCache = new Map<string, WorkspaceSnapshot>();
+let memoryPromoCodesCache: PromoCode[] = [];
+let memoryAffiliatesCache: AffiliateReferral[] = [];
+let memoryCustomIntegrationsCache: CustomIntegration[] = [];
+let memoryPaymentSettingsCache: PaymentProcessorConfig = {
+  activeProcessor: 'paypal',
+  merchantAccountId: 'prob8-paypal-commerce',
+  webhookSigningSecret: '',
+  testMode: true,
+  updatedAt: new Date().toISOString(),
+};
+let memoryLedgerTransactionsCache: LedgerTransaction[] = [];
+let memorySupportTicketsCache: SupportTicket[] = [];
+let memoryPartnerPortfoliosCache: PartnerPortfolio[] = [];
+let memoryIntegrationRequestsCache: IntegrationRequest[] = [];
+let memoryStagedBatchesCache: StagedAffiliateBatch[] = [];
+
+function adminRequestHeaders(adminEmail?: string): Record<string, string> {
+  const email = (adminEmail || getActiveSessionEmail() || '').trim().toLowerCase();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (isFounderAdminEmail(email)) {
+    headers['x-prob8-admin-email'] = email;
+  }
+  return headers;
+}
+
+function sendJson(url: string, method: 'PUT' | 'POST', body: unknown, adminEmail?: string): void {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+  void fetch(url, {
+    method,
+    headers: adminRequestHeaders(adminEmail),
+    body: JSON.stringify(body),
+  }).catch(() => null);
+}
 
 export function buildPartnerHandle(fullName: string, email: string, idSuffix = '8'): string {
   const base = sanitizeText(fullName || email.split('@')[0] || 'investor', 32)
@@ -62,6 +88,60 @@ export interface WorkspaceSnapshot {
   documents: DocumentRecord[];
 }
 
+export interface PlatformBootstrapData {
+  users: RegisteredUserRecord[];
+  promoCodes: PromoCode[];
+  affiliates: AffiliateReferral[];
+  customIntegrations: CustomIntegration[];
+  paymentSettings: PaymentProcessorConfig;
+  ledgerTransactions: LedgerTransaction[];
+  stagedBatches: StagedAffiliateBatch[];
+  partnerPortfolios: PartnerPortfolio[];
+  integrationRequests: IntegrationRequest[];
+  supportTickets: SupportTicket[];
+  workspace: WorkspaceSnapshot | null;
+}
+
+export async function hydratePlatformBootstrap(userEmail?: string): Promise<PlatformBootstrapData | null> {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return null;
+  try {
+    const qs = userEmail ? `?email=${encodeURIComponent(userEmail.trim().toLowerCase())}` : '';
+    const resp = await fetch(`/api/workspace/bootstrap${qs}`, {
+      headers: adminRequestHeaders(userEmail),
+    });
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as Partial<PlatformBootstrapData> & { ok?: boolean };
+    if (Array.isArray(data.users) && data.users.length > 0) memoryUsersCache = data.users;
+    if (Array.isArray(data.promoCodes)) memoryPromoCodesCache = data.promoCodes;
+    if (Array.isArray(data.affiliates)) memoryAffiliatesCache = data.affiliates;
+    if (Array.isArray(data.customIntegrations)) memoryCustomIntegrationsCache = data.customIntegrations;
+    if (data.paymentSettings) memoryPaymentSettingsCache = data.paymentSettings;
+    if (Array.isArray(data.ledgerTransactions)) memoryLedgerTransactionsCache = data.ledgerTransactions;
+    if (Array.isArray(data.stagedBatches)) memoryStagedBatchesCache = data.stagedBatches;
+    if (Array.isArray(data.partnerPortfolios)) memoryPartnerPortfoliosCache = data.partnerPortfolios;
+    if (Array.isArray(data.integrationRequests)) memoryIntegrationRequestsCache = data.integrationRequests;
+    if (Array.isArray(data.supportTickets)) memorySupportTicketsCache = data.supportTickets;
+    if (userEmail && data.workspace) {
+      memoryWorkspaceCache.set(userEmail.toLowerCase(), data.workspace);
+    }
+    return {
+      users: memoryUsersCache || getSeededUsers(),
+      promoCodes: memoryPromoCodesCache,
+      affiliates: memoryAffiliatesCache,
+      customIntegrations: memoryCustomIntegrationsCache,
+      paymentSettings: memoryPaymentSettingsCache,
+      ledgerTransactions: memoryLedgerTransactionsCache,
+      stagedBatches: memoryStagedBatchesCache,
+      partnerPortfolios: memoryPartnerPortfoliosCache,
+      integrationRequests: memoryIntegrationRequestsCache,
+      supportTickets: memorySupportTicketsCache,
+      workspace: data.workspace ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function isFounderAdminEmail(email?: string | null): boolean {
   return Boolean(email && email.trim().toLowerCase() === FOUNDER_ADMIN_EMAIL);
 }
@@ -78,6 +158,7 @@ export function getSeededUsers(): RegisteredUserRecord[] {
     forcePasswordChange: true,
     status: 'active',
     passwordHashOrPlain: '123',
+    homeState: 'OH',
   };
   const testUser: RegisteredUserRecord = {
     id: 'test-user-002',
@@ -90,48 +171,23 @@ export function getSeededUsers(): RegisteredUserRecord[] {
     forcePasswordChange: false,
     status: 'active',
     passwordHashOrPlain: 'TestUser123!',
+    homeState: 'TX',
   };
-  const defaults = [founder, testUser];
-  if (typeof window === 'undefined') return defaults;
-  try {
-    const raw = window.localStorage.getItem(AUTH_REGISTRY_KEY);
-    if (!raw) {
-      window.localStorage.setItem(AUTH_REGISTRY_KEY, JSON.stringify(defaults));
-      return defaults;
-    }
-    const parsed: RegisteredUserRecord[] = (JSON.parse(raw) as RegisteredUserRecord[]).map((u) => ({
-      ...u,
-      isAdmin: isFounderAdminEmail(u.email),
-      subscriptionTier: isFounderAdminEmail(u.email) ? ('vip_lifetime' as const) : u.subscriptionTier,
-      status: u.status ?? ('active' as const),
-    }));
-    const merged: RegisteredUserRecord[] = [...parsed];
-    if (!merged.some((u) => isFounderAdminEmail(u.email))) {
-      merged.unshift(founder);
-    }
-    if (!merged.some((u) => u.email.toLowerCase() === testUser.email)) {
-      merged.push(testUser);
-    }
-    window.localStorage.setItem(AUTH_REGISTRY_KEY, JSON.stringify(merged));
-    return merged;
-  } catch {
-    return defaults;
+  if (memoryUsersCache && memoryUsersCache.length > 0) {
+    return memoryUsersCache;
   }
+  return [founder, testUser];
 }
 
 export function saveRegisteredUsers(users: RegisteredUserRecord[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(AUTH_REGISTRY_KEY, JSON.stringify(users));
-  } catch {
-    // ignore storage errors
-  }
+  memoryUsersCache = users;
+  sendJson('/api/users', 'PUT', { users });
 }
 
 export function getActiveSessionEmail(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    return window.localStorage.getItem(ACTIVE_SESSION_KEY);
+    return window.sessionStorage.getItem(ACTIVE_SESSION_KEY) || window.localStorage.getItem(ACTIVE_SESSION_KEY);
   } catch {
     return null;
   }
@@ -141,8 +197,11 @@ export function setActiveSessionEmail(email: string | null): void {
   if (typeof window === 'undefined') return;
   try {
     if (email) {
-      window.localStorage.setItem(ACTIVE_SESSION_KEY, email.toLowerCase());
+      const normalized = email.toLowerCase();
+      window.sessionStorage.setItem(ACTIVE_SESSION_KEY, normalized);
+      window.localStorage.setItem(ACTIVE_SESSION_KEY, normalized);
     } else {
+      window.sessionStorage.removeItem(ACTIVE_SESSION_KEY);
       window.localStorage.removeItem(ACTIVE_SESSION_KEY);
     }
   } catch {
@@ -156,7 +215,6 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   buyBoxNewFilings: true,
   courthouseSyncSummary: true,
   purgedSoldAlerts: true,
-  auctionOverbidCountdown: true,
   priceDropAndMao: true,
   taxDelinquencyAndPreFc: true,
   skipTraceComplete: true,
@@ -176,9 +234,11 @@ export function createProfileForUser(user: RegisteredUserRecord, referredBy?: st
     email: safeEmail,
     fullName: safeName,
     partnerHandle: user.partnerHandle || buildPartnerHandle(safeName, safeEmail, user.id),
+    homeState: user.homeState,
     subscriptionTier: founderAdmin ? 'vip_lifetime' : user.subscriptionTier,
     isAdmin: founderAdmin,
     forcePasswordChange: user.forcePasswordChange,
+    mfaEnabled: user.mfaEnabled,
     aiConfig: {
       mode: 'built_in',
       provider: 'prob8_free',
@@ -217,202 +277,119 @@ export function createCleanEmptyWorkspace(profile: UserProfile): WorkspaceSnapsh
 
 export function loadUserWorkspace(user: RegisteredUserRecord, referredBy?: string): WorkspaceSnapshot {
   const defaultProfile = createProfileForUser(user, referredBy);
-  if (typeof window === 'undefined') return createCleanEmptyWorkspace(defaultProfile);
-  try {
-    const raw = window.localStorage.getItem(`${WORKSPACE_KEY_PREFIX}${user.email.toLowerCase()}`);
-    if (!raw) return createCleanEmptyWorkspace(defaultProfile);
-    const parsed = JSON.parse(raw) as Partial<WorkspaceSnapshot>;
-    const rawProfile = (parsed?.profile ?? {}) as Partial<UserProfile>;
-    const founderAdmin = isFounderAdminEmail(user.email);
-    const safeAiConfig =
-      rawProfile && typeof rawProfile.aiConfig === 'object' && rawProfile.aiConfig !== null
-        ? { ...defaultProfile.aiConfig, ...rawProfile.aiConfig }
-        : defaultProfile.aiConfig;
-    const safeEmailConfig =
-      rawProfile && typeof rawProfile.emailConfig === 'object' && rawProfile.emailConfig !== null
-        ? { ...defaultProfile.emailConfig, ...rawProfile.emailConfig }
-        : defaultProfile.emailConfig;
-    const safeNotifPrefs =
-      rawProfile &&
-      typeof rawProfile.notificationPreferences === 'object' &&
-      rawProfile.notificationPreferences !== null
+  const cached = memoryWorkspaceCache.get(user.email.toLowerCase());
+  if (!cached) return createCleanEmptyWorkspace(defaultProfile);
+  const rawProfile = (cached.profile ?? {}) as Partial<UserProfile>;
+  const founderAdmin = isFounderAdminEmail(user.email);
+  return {
+    profile: {
+      ...defaultProfile,
+      ...rawProfile,
+      aiConfig: rawProfile.aiConfig ? { ...defaultProfile.aiConfig, ...rawProfile.aiConfig } : defaultProfile.aiConfig,
+      emailConfig: rawProfile.emailConfig ? { ...defaultProfile.emailConfig, ...rawProfile.emailConfig } : defaultProfile.emailConfig,
+      notificationPreferences: rawProfile.notificationPreferences
         ? { ...DEFAULT_NOTIFICATION_PREFERENCES, ...rawProfile.notificationPreferences }
-        : { ...DEFAULT_NOTIFICATION_PREFERENCES };
-
-    return {
-      profile: {
-        ...defaultProfile,
-        ...rawProfile,
-        trialEndsAt: rawProfile.trialEndsAt ?? undefined,
-        pushToken: rawProfile.pushToken ?? undefined,
-        aiConfig: safeAiConfig,
-        emailConfig: safeEmailConfig,
-        notificationPreferences: safeNotifPrefs,
-        subscriptionTier: founderAdmin ? 'vip_lifetime' : user.subscriptionTier,
-        isAdmin: founderAdmin,
-        forcePasswordChange: user.forcePasswordChange,
-      },
-      buyBoxes: Array.isArray(parsed.buyBoxes) ? parsed.buyBoxes : [],
-      pipelineDeals: Array.isArray(parsed.pipelineDeals) ? parsed.pipelineDeals : [],
-      portfolioAssets: Array.isArray(parsed.portfolioAssets) ? parsed.portfolioAssets : [],
-      fieldRouteStops: Array.isArray(parsed.fieldRouteStops) ? parsed.fieldRouteStops : [],
-      people: Array.isArray(parsed.people) ? parsed.people : [],
-      propertyPeople: Array.isArray(parsed.propertyPeople) ? parsed.propertyPeople : [],
-      engagements: Array.isArray(parsed.engagements) ? parsed.engagements : [],
-      documents: Array.isArray(parsed.documents) ? parsed.documents : [],
-    };
-  } catch {
-    return createCleanEmptyWorkspace(defaultProfile);
-  }
+        : { ...DEFAULT_NOTIFICATION_PREFERENCES },
+      subscriptionTier: founderAdmin ? 'vip_lifetime' : user.subscriptionTier,
+      isAdmin: founderAdmin,
+      forcePasswordChange: user.forcePasswordChange,
+    },
+    buyBoxes: Array.isArray(cached.buyBoxes) ? cached.buyBoxes : [],
+    pipelineDeals: Array.isArray(cached.pipelineDeals) ? cached.pipelineDeals : [],
+    portfolioAssets: Array.isArray(cached.portfolioAssets) ? cached.portfolioAssets : [],
+    fieldRouteStops: Array.isArray(cached.fieldRouteStops) ? cached.fieldRouteStops : [],
+    people: Array.isArray(cached.people) ? cached.people : [],
+    propertyPeople: Array.isArray(cached.propertyPeople) ? cached.propertyPeople : [],
+    engagements: Array.isArray(cached.engagements) ? cached.engagements : [],
+    documents: Array.isArray(cached.documents) ? cached.documents : [],
+  };
 }
 
 export function saveUserWorkspace(email: string, snapshot: WorkspaceSnapshot): void {
-  if (typeof window === 'undefined' || !email) return;
-  try {
-    window.localStorage.setItem(`${WORKSPACE_KEY_PREFIX}${email.toLowerCase()}`, JSON.stringify(snapshot));
-  } catch {
-    // ignore storage errors
-  }
+  if (!email) return;
+  const key = email.toLowerCase();
+  memoryWorkspaceCache.set(key, snapshot);
+  sendJson('/api/workspace/snapshot', 'PUT', { email: key, snapshot }, key);
 }
 
 export function loadPromoCodes(): PromoCode[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(PROMO_CODES_KEY);
-    return raw ? (JSON.parse(raw) as PromoCode[]) : [];
-  } catch {
-    return [];
-  }
+  return memoryPromoCodesCache;
 }
 
 export function savePromoCodes(codes: PromoCode[]): void {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(PROMO_CODES_KEY, JSON.stringify(codes));
+  memoryPromoCodesCache = codes;
+  sendJson('/api/promos', 'PUT', { promoCodes: codes });
 }
 
 export function loadAffiliates(): AffiliateReferral[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(AFFILIATES_KEY);
-    if (raw) return JSON.parse(raw) as AffiliateReferral[];
-    const initial: AffiliateReferral[] = [
-      {
-        id: 'aff-founder',
-        partnerName: 'Prob8 Founder Partner',
-        partnerEmail: 'busapower07@gmail.com',
-        stateOfResidence: 'OH',
-        payoutMethod: 'ACH Bank Transfer',
-        payoutDestination: 'Founder Primary Account',
-        taxFormType: 'W-9',
-        signedFullName: 'Prob8 Founder Admin',
-        signedStateAgreement: true,
-        signedFtcDisclosure: true,
-        signedTaxForm: true,
-        signedAt: '2026-10-01T09:00:00.000Z',
-        referralCode: 'FOUNDER8',
-        clicks: 0,
-        signups: 0,
-        activeProConversions: 0,
-        lifetimeConversions: 0,
-        commissionRatePct: 30,
-        lifetimeFlatCommissionUsd: 150,
-        commissionsOwedUsd: 0,
-        monthlyPayoutUsd: 0,
-        totalPaidUsd: 0,
-        payoutHistory: [],
-      },
-    ];
-    window.localStorage.setItem(AFFILIATES_KEY, JSON.stringify(initial));
-    return initial;
-  } catch {
-    return [];
-  }
+  if (memoryAffiliatesCache.length > 0) return memoryAffiliatesCache;
+  return [
+    {
+      id: 'aff-founder',
+      partnerName: 'Prob8 Founder Partner',
+      partnerEmail: FOUNDER_ADMIN_EMAIL,
+      stateOfResidence: 'OH',
+      payoutMethod: 'ACH Bank Transfer',
+      payoutDestination: 'Founder Primary Account',
+      taxFormType: 'W-9',
+      signedFullName: 'Prob8 Founder Admin',
+      signedStateAgreement: true,
+      signedFtcDisclosure: true,
+      signedTaxForm: true,
+      signedAt: '2026-10-01T09:00:00.000Z',
+      referralCode: 'FOUNDER8',
+      clicks: 0,
+      signups: 0,
+      activeProConversions: 0,
+      lifetimeConversions: 0,
+      commissionRatePct: 30,
+      lifetimeFlatCommissionUsd: 150,
+      commissionsOwedUsd: 0,
+      monthlyPayoutUsd: 0,
+      totalPaidUsd: 0,
+      payoutHistory: [],
+    },
+  ];
 }
 
 export function saveAffiliates(items: AffiliateReferral[]): void {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(AFFILIATES_KEY, JSON.stringify(items));
+  memoryAffiliatesCache = items;
+  sendJson('/api/affiliates', 'PUT', { affiliates: items });
 }
 
 export function loadCustomIntegrations(): CustomIntegration[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(CUSTOM_INTEGRATIONS_KEY);
-    return raw ? (JSON.parse(raw) as CustomIntegration[]) : [];
-  } catch {
-    return [];
-  }
+  return memoryCustomIntegrationsCache;
 }
 
 export function saveCustomIntegrations(items: CustomIntegration[]): void {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(CUSTOM_INTEGRATIONS_KEY, JSON.stringify(items));
+  memoryCustomIntegrationsCache = items;
+  sendJson('/api/integrations/custom', 'PUT', { integrations: items });
 }
 
 export function loadPaymentSettings(): PaymentProcessorConfig {
-  const fallback: PaymentProcessorConfig = {
-    activeProcessor: 'paddle',
-    merchantAccountId: 'prob8-store-live',
-    webhookSigningSecret: '',
-    testMode: true,
-    updatedAt: new Date().toISOString(),
-  };
-  if (typeof window === 'undefined') return fallback;
-  try {
-    const raw = window.localStorage.getItem(PAYMENT_SETTINGS_KEY);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<PaymentProcessorConfig> & { activeProcessor?: string };
-    const merged: PaymentProcessorConfig = {
-      ...fallback,
-      ...parsed,
-      activeProcessor:
-        parsed.activeProcessor && ['paddle', 'square', 'authorizenet', 'paypal'].includes(parsed.activeProcessor)
-          ? (parsed.activeProcessor as PaymentProcessorConfig['activeProcessor'])
-          : 'paddle',
-    };
-    return merged;
-  } catch {
-    return fallback;
-  }
+  return memoryPaymentSettingsCache;
 }
 
 export function savePaymentSettings(cfg: PaymentProcessorConfig): void {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(PAYMENT_SETTINGS_KEY, JSON.stringify(cfg));
+  memoryPaymentSettingsCache = cfg;
+  sendJson('/api/billing/settings', 'PUT', cfg);
 }
 
 export function loadLedgerTransactions(): LedgerTransaction[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(LEDGER_TRANSACTIONS_KEY);
-    return raw ? (JSON.parse(raw) as LedgerTransaction[]) : [];
-  } catch {
-    return [];
-  }
+  return memoryLedgerTransactionsCache;
 }
 
 export function saveLedgerTransactions(txns: LedgerTransaction[]): void {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(LEDGER_TRANSACTIONS_KEY, JSON.stringify(txns));
+  memoryLedgerTransactionsCache = txns;
+  sendJson('/api/ledger', 'PUT', { transactions: txns });
 }
 
 export function loadSupportTickets(): SupportTicket[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(SUPPORT_TICKETS_KEY);
-    return raw ? (JSON.parse(raw) as SupportTicket[]) : [];
-  } catch {
-    return [];
-  }
+  return memorySupportTicketsCache;
 }
 
 export function saveSupportTickets(tickets: SupportTicket[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(SUPPORT_TICKETS_KEY, JSON.stringify(tickets));
-  } catch {
-    // ignore storage errors
-  }
+  memorySupportTicketsCache = tickets;
 }
 
 export function loadAdminIntegrations(): AdminIntegration[] {
@@ -420,90 +397,33 @@ export function loadAdminIntegrations(): AdminIntegration[] {
 }
 
 export function saveAdminIntegrations(_items: AdminIntegration[]): void {
-  // Deprecated legacy preset integrations replaced by Universal Custom Integration & Webhook Builder
+  // Replaced by Universal Custom Integration & Webhook Builder
 }
 
 export function loadPartnerPortfolios(): PartnerPortfolio[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(PARTNER_PORTFOLIOS_KEY);
-    return raw ? (JSON.parse(raw) as PartnerPortfolio[]) : [];
-  } catch {
-    return [];
-  }
+  return memoryPartnerPortfoliosCache;
 }
 
 export function savePartnerPortfolios(items: PartnerPortfolio[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(PARTNER_PORTFOLIOS_KEY, JSON.stringify(items));
-  } catch {
-    // ignore storage errors
-  }
+  memoryPartnerPortfoliosCache = items;
+  sendJson('/api/partner-portfolios', 'PUT', { portfolios: items });
 }
 
 export function loadIntegrationRequests(): IntegrationRequest[] {
-  const defaults: IntegrationRequest[] = [
-    {
-      id: 'req-fub-01',
-      toolName: 'Follow Up Boss CRM',
-      category: 'Real Estate CRM',
-      useCase: 'Sync probate lead stages & call activity logs two-way with acquisition reps.',
-      requestedByEmail: 'acquisitions@prob8.app',
-      votes: 14,
-      status: 'under_review',
-      createdAt: '2026-11-18T10:00:00.000Z',
-    },
-    {
-      id: 'req-lob-02',
-      toolName: 'Lob Verified Direct Mail',
-      category: 'Direct Mail Automation',
-      useCase: 'Automatically trigger USPS First Class probate letters on pipeline stage changes.',
-      requestedByEmail: 'acquisitions@prob8.app',
-      votes: 9,
-      status: 'building',
-      createdAt: '2026-11-22T14:30:00.000Z',
-    },
-  ];
-  if (typeof window === 'undefined') return defaults;
-  try {
-    const raw = window.localStorage.getItem(INTEGRATION_REQUESTS_KEY);
-    if (!raw) {
-      window.localStorage.setItem(INTEGRATION_REQUESTS_KEY, JSON.stringify(defaults));
-      return defaults;
-    }
-    return JSON.parse(raw) as IntegrationRequest[];
-  } catch {
-    return defaults;
-  }
+  return memoryIntegrationRequestsCache;
 }
 
 export function saveIntegrationRequests(items: IntegrationRequest[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(INTEGRATION_REQUESTS_KEY, JSON.stringify(items));
-  } catch {
-    // ignore storage errors
-  }
+  memoryIntegrationRequestsCache = items;
 }
 
 export function loadStagedAffiliateBatches(): StagedAffiliateBatch[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(STAGED_AFFILIATE_BATCHES_KEY);
-    return raw ? (JSON.parse(raw) as StagedAffiliateBatch[]) : [];
-  } catch {
-    return [];
-  }
+  return memoryStagedBatchesCache;
 }
 
 export function saveStagedAffiliateBatches(batches: StagedAffiliateBatch[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(STAGED_AFFILIATE_BATCHES_KEY, JSON.stringify(batches));
-  } catch {
-    // ignore storage errors
-  }
+  memoryStagedBatchesCache = batches;
+  sendJson('/api/admin/payout-batches', 'PUT', { batches });
 }
 
 export async function updateUserTierRemote(userId: string, tier: SubscriptionTier): Promise<void> {
@@ -550,8 +470,6 @@ export async function syncPropertyToSupabase(property: PropertyRecord): Promise<
       is_vacant: property.isVacant,
       pre_foreclosure_overlap: property.preForeclosureOverlap,
       comps: property.comps,
-      auction_data: property.auctionData ?? null,
-      is_watched_auction: Boolean(property.isWatchedAuction),
     },
     { onConflict: 'state,county,apn' }
   );

@@ -58,8 +58,8 @@ export interface CsvImportSummary {
 }
 
 /**
- * Parses a real County Probate Clerk, Sheriff Sale, or Tax Assessor CSV export
- * into typed PropertyRecord objects without fabricating unknown people or bids.
+ * Parses a real County Probate Clerk or Tax Assessor CSV export
+ * into typed PropertyRecord objects without fabricating unknown people or estimates.
  */
 export function parseCountyProbateCsv(csvText: string): CsvImportSummary {
   const lines = csvText
@@ -94,16 +94,14 @@ export function parseCountyProbateCsv(csvText: string): CsvImportSummary {
   const colAvm = idxOf('avm', 'estvalue', 'marketvalue', 'value', 'appraised');
   const colAssessed = idxOf('assessed', 'assessedvalue', 'taxvalue');
   const colTaxes = idxOf('taxes', 'annualtaxes');
-  const colAsk = idxOf('probateprice', 'asking', 'listprice', 'openingbid', 'minbid');
+  const colAsk = idxOf('probateprice', 'asking', 'listprice', 'estatevalue');
   const colMortgage = idxOf('mortgage', 'loan', 'debt');
   const colBeds = idxOf('beds', 'bedrooms');
   const colBaths = idxOf('baths', 'bathrooms');
   const colSqft = idxOf('sqft', 'squarefeet', 'livingarea');
   const colYear = idxOf('yearbuilt', 'year');
   const colType = idxOf('propertytype', 'type', 'use');
-  const colSaleDate = idxOf('saledate', 'auctiondate', 'sheriffsaledate');
-  const colSalePortal = idxOf('portalurl', 'auctionurl', 'sheriffurl');
-  const colRegUrl = idxOf('registrationurl', 'registerurl');
+  const colDocketUrl = idxOf('docketurl', 'portalurl', 'caseurl', 'courturl');
   const colLat = idxOf('lat', 'latitude');
   const colLng = idxOf('lng', 'lon', 'longitude');
 
@@ -151,10 +149,8 @@ export function parseCountyProbateCsv(csvText: string): CsvImportSummary {
     const equityPct = avmValue > 0 ? Number(((estimatedEquity / avmValue) * 100).toFixed(1)) : 0;
     const annualTaxes = parseNumber(get(colTaxes));
 
-    const saleDate = get(colSaleDate);
-    const portalUrl = get(colSalePortal);
-    const regUrl = get(colRegUrl);
-    const status: PropertyStatus = saleDate ? 'auction' : 'active';
+    const courtDocketUrl = get(colDocketUrl) || undefined;
+    const status: PropertyStatus = 'active';
     const beds = parseNumber(get(colBeds));
     const baths = parseNumber(get(colBaths));
     const sqft = parseNumber(get(colSqft));
@@ -202,7 +198,7 @@ export function parseCountyProbateCsv(csvText: string): CsvImportSummary {
       zillowData: {
         sourceUrl: `https://www.zillow.com/homes/${encodeURIComponent(`${address} ${city} ${state} ${zip}`)}_rb/`,
         estimate: avmValue,
-        status: status === 'auction' ? 'Scheduled Sheriff / Court Sale' : 'Imported Probate Docket',
+        status: 'Imported Probate Docket',
         photos: [],
       },
       redfinData: {
@@ -219,33 +215,13 @@ export function parseCountyProbateCsv(csvText: string): CsvImportSummary {
       isVacant: false,
       preForeclosureOverlap: false,
       comps: [],
-      auctionData: saleDate
-        ? {
-            auctionType: 'Sheriff Sale',
-            auctionPortalName: `${county} Sheriff / Court Sale`,
-            portalUrl: portalUrl || undefined,
-            registrationUrl: regUrl || portalUrl || undefined,
-            saleScheduleNote: `Scheduled sale date: ${saleDate} (verify start time & bidder cutoff directly on county portal).`,
-            startsAt: saleDate,
-            endsAt: saleDate,
-            openingBid: probatePrice,
-            currentBid: probatePrice,
-            bidIncrement: 1000,
-            depositRequired: 5000,
-            reserveMet: false,
-            bidCount: 0,
-            registrationOpen: true,
-            isVerifiedLivePortal: Boolean(portalUrl),
-            rulesSummary: `Verify bidder enrollment deadline, deposit wire instructions, and property lien status on the official ${county}, ${state} portal before bidding.`,
-            lastPolledAt: nowIso,
-          }
-        : undefined,
+      courtDocketUrl,
       courtClerkNotes: [
         {
           id: `imp-${rowIdx}`,
           date: get(colFilingDate) || nowIso,
           author: 'Imported County Docket CSV',
-          note: `Imported case ${caseNum}${saleDate ? ` · Scheduled Sale: ${saleDate}` : ''}.`,
+          note: `Imported probate case ${caseNum}.`,
         },
       ],
       lastSyncedAt: nowIso,

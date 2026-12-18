@@ -298,11 +298,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         newFilingsIngested: number;
         existingPropertiesUpdated?: number;
         soldPropertiesPurged: number;
-        auctionsUpdated: number;
+        docketsRefreshed?: number;
         scheduledSlots?: string[];
       };
       setSyncResult(
-        `Scanned ${data.countiesScanned.toLocaleString()} counties · +${data.newFilingsIngested} new filings · ${data.existingPropertiesUpdated ?? 0} existing updated · -${data.soldPropertiesPurged} unavailable purged · ${data.auctionsUpdated} live auctions refreshed (4 US Zones · 11:00 AM & 4:00 PM ET/CT/MT/PT).`
+        `Scanned ${data.countiesScanned.toLocaleString()} counties · +${data.newFilingsIngested} new filings · ${data.existingPropertiesUpdated ?? 0} existing updated · -${data.soldPropertiesPurged} unavailable purged · ${data.docketsRefreshed ?? 0} dockets refreshed (4 US Zones · 11:00 AM & 4:00 PM ET/CT/MT/PT).`
       );
     } finally {
       setIsSyncing(false);
@@ -1676,7 +1676,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     System Services &amp; Optional Feeds ({envPlatform})
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Maps, County CSV import, County Sheriff portals, and notifications run automatically with zero API keys.
+                    Maps, County CSV import, County Probate Court portals, and notifications run automatically with zero API keys.
                   </p>
                 </div>
                 <button

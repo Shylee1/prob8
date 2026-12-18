@@ -27,9 +27,9 @@ export function calculateMotivationScore(
     ? Math.max(0, Math.floor((referenceDate.getTime() - parsedFiling) / 86400000))
     : 0;
 
-  if (property.status === 'auction') {
+  if (property.status === 'reentered_probate') {
     score += 22;
-    factors.push('Active Auction');
+    factors.push('Re-Entered Probate');
   } else if (daysSinceFiling >= 90) {
     score += 20;
     factors.push('90+ Day Docket');

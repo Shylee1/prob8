@@ -11,15 +11,22 @@ export function getProbateUrgencyBadge(
   status: PropertyStatus,
   referenceDate: Date = new Date()
 ): ProbateUrgencyBadge {
-  if (status === 'auction') {
+  const days = Math.max(0, computeDaysDiff(filingDateStr, referenceDate));
+
+  if (status === 'reentered_probate') {
     return {
-      label: 'Live Auction Scheduled',
-      daysSinceFiling: Math.max(0, computeDaysDiff(filingDateStr, referenceDate)),
+      label: 'Re-Entered Probate',
+      daysSinceFiling: days,
       tone: 'indigo',
     };
   }
-
-  const days = Math.max(0, computeDaysDiff(filingDateStr, referenceDate));
+  if (status === 'no_longer_available' || status === 'purged_sold') {
+    return {
+      label: 'Closed / Unavailable',
+      daysSinceFiling: days,
+      tone: 'rose',
+    };
+  }
 
   if (days <= 14) {
     return {

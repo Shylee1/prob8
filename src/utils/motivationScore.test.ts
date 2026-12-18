@@ -7,7 +7,7 @@ test('calculateMotivationScore ranks stacked distress leads higher than baseline
   const hot = calculateMotivationScore(
     {
       filingDate: '2026-07-01',
-      status: 'auction',
+      status: 'active',
       equityPct: 78,
       taxDelinquent: true,
       isVacant: true,

@@ -1,10 +1,10 @@
-# Prob8 — National Probate Real Estate Search, Live Auctions, Underwriting & Relational CRM
+# Prob8 — National Probate Real Estate Search, Courthouse Intelligence, Underwriting & Relational CRM
 
 Prob8 is an enterprise SaaS platform covering all **50 US States + Washington, D.C.** (`3,143 counties`) with live probate search, interactive OpenStreetMap & Esri 19x Satellite inspection (zero API keys required), multi-strategy real estate underwriting, built-in zero-key skip tracing, relational People CRM, Portfolio & Field Route tracking, a Founder Admin Command Center, and a standalone Affiliate Partner portal.
 
 ## Subscription Tiers
 - **Free Tier ($0/mo):** Nationwide search across all 50 states + DC, up to 5 unlocked dossiers per county (10 nationwide).
-- **Prob8 Pro ($79/mo + 7-Day Free Trial):** 100% nationwide dossier access, Built-In Zero-Key Skip Tracing, live County Auctions, Prob8 Multi-Strategy Underwriting, and localized contracts.
+- **Prob8 Pro ($79/mo + 7-Day Free Trial):** 100% nationwide dossier access, Built-In Zero-Key Skip Tracing, automated courthouse docket sync, Prob8 Multi-Strategy Underwriting, and localized contracts.
 - **Prob8 Lifetime ($699 One-Time or Admin Free Grant):** Permanent Pro unlock with zero recurring fees.
 
 ## Zero-Key Architecture

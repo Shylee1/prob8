@@ -1,7 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Compass,
-  Gavel,
   List,
   Lock,
   Map as MapIcon,
@@ -30,6 +29,7 @@ import {
   createCleanEmptyWorkspace,
   getActiveSessionEmail,
   getSeededUsers,
+  hydratePlatformBootstrap,
   isFounderAdminEmail,
   loadAffiliates,
   loadCustomIntegrations,
@@ -264,7 +264,34 @@ export default function App() {
     activeUser ? loadUserWorkspace(activeUser, referredByCode) : null
   );
 
-  // Persist workspace changes
+  // Hydrate all platform tables & workspace from PostgreSQL / durable server repository on mount or account switch
+  useEffect(() => {
+    let active = true;
+    void hydratePlatformBootstrap(activeUser?.email).then((boot) => {
+      if (!active || !boot) return;
+      if (boot.users.length > 0) setRegisteredUsers(boot.users);
+      setPromoCodes(boot.promoCodes);
+      setAffiliates(boot.affiliates);
+      setCustomIntegrations(boot.customIntegrations);
+      setPaymentSettings(boot.paymentSettings);
+      setLedgerTransactions(boot.ledgerTransactions);
+      setStagedBatches(boot.stagedBatches);
+      setPartnerPortfolios(boot.partnerPortfolios);
+      setIntegrationRequests(boot.integrationRequests);
+      setSupportTickets(boot.supportTickets);
+      if (activeUser && boot.workspace) {
+        setWorkspace((curr) => ({
+          ...(curr || loadUserWorkspace(activeUser, referredByCode)),
+          ...boot.workspace!,
+        }));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeUser?.email, referredByCode]);
+
+  // Persist workspace changes directly to server store + Supabase
   useEffect(() => {
     if (activeUser && workspace) {
       saveUserWorkspace(activeUser.email, workspace);
@@ -305,7 +332,6 @@ export default function App() {
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [activeBuyBoxFilterId, setActiveBuyBoxFilterId] = useState<string>('');
-  const [auctionFilterOnly, setAuctionFilterOnly] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<'motivation' | 'equity' | 'newest' | 'lowest_ask'>('motivation');
   const [minEquityFilter, setMinEquityFilter] = useState<number>(0);
   const [distressFilter, setDistressFilter] = useState<'all' | 'tax_delinquent' | 'vacant' | 'pre_fc'>('all');
@@ -335,28 +361,6 @@ export default function App() {
       void supabase?.removeChannel(channel);
     };
   }, [activeUser?.id]);
-
-  // Live Auction Watched Poller (keeps live bid telemetry fresh while watching)
-  useEffect(() => {
-    const watchedCount = properties.filter((p) => p.isWatchedAuction && p.auctionData).length;
-    if (watchedCount === 0) return;
-    const timer = setInterval(() => {
-      setProperties((prev) =>
-        prev.map((p) =>
-          p.isWatchedAuction && p.auctionData
-            ? {
-                ...p,
-                auctionData: {
-                  ...p.auctionData,
-                  lastPolledAt: new Date().toISOString(),
-                },
-              }
-            : p
-        )
-      );
-    }, 15000);
-    return () => clearInterval(timer);
-  }, [properties]);
 
   const runSearch = useCallback(
     async (params: { query?: string; lat?: number; lng?: number; label?: string; cursor?: number; append?: boolean }) => {
@@ -547,7 +551,6 @@ export default function App() {
 
   const filteredProperties = useMemo(() => {
     const filtered = properties.filter((p) => {
-      if (auctionFilterOnly && p.status !== 'auction') return false;
       if (minEquityFilter > 0 && p.equityPct < minEquityFilter) return false;
       if (distressFilter === 'tax_delinquent' && !p.taxDelinquent) return false;
       if (distressFilter === 'vacant' && !p.isVacant) return false;
@@ -561,7 +564,7 @@ export default function App() {
       if (sortBy === 'lowest_ask') return a.probatePrice - b.probatePrice;
       return calculateMotivationScore(b).score - calculateMotivationScore(a).score;
     });
-  }, [properties, auctionFilterOnly, minEquityFilter, distressFilter, activeBuyBoxFilter, sortBy]);
+  }, [properties, minEquityFilter, distressFilter, activeBuyBoxFilter, sortBy]);
 
   const viewportFilteredProperties = useMemo(
     () => filterPropertiesByViewport(filteredProperties, viewportBounds),
@@ -930,6 +933,9 @@ export default function App() {
       saveIntegrationRequests(next);
       return next;
     });
+    void fetch(`/api/integrations/requests/${encodeURIComponent(id)}/vote`, { method: 'POST' }).catch(
+      () => null
+    );
   }, []);
 
   const handleUpdateIntegrationRequestStatus = useCallback(
@@ -1914,49 +1920,6 @@ export default function App() {
     }));
   };
 
-  // Auctions Watch & Bidding
-  const handleToggleWatchAuction = (propertyId: string) => {
-    setProperties((prev) =>
-      prev.map((p) => (p.id === propertyId ? { ...p, isWatchedAuction: !p.isWatchedAuction } : p))
-    );
-  };
-
-  const handlePlaceAuctionBid = async (propertyId: string, bidAmount: number) => {
-    const resp = await fetch('/api/auctions/bid', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        propertyId,
-        bidAmount,
-        bidderEmail: workspace.profile.email,
-      }),
-    });
-    const data = (await resp.json()) as { confirmationCode?: string };
-    setProperties((prev) =>
-      prev.map((p) =>
-        p.id === propertyId && p.auctionData
-          ? {
-              ...p,
-              isWatchedAuction: true,
-              auctionData: {
-                ...p.auctionData,
-                currentBid: Math.max(p.auctionData.currentBid, bidAmount),
-                bidCount: p.auctionData.bidCount + 1,
-                reserveMet: true,
-                isRegistered: true,
-                lastPolledAt: new Date().toISOString(),
-              },
-            }
-          : p
-      )
-    );
-    handleLogEngagement({
-      propertyId,
-      channel: 'auction_bid',
-      summary: `Submitted live in-app auction bid of $${bidAmount.toLocaleString()} (${data.confirmationCode ?? 'Confirmed'})`,
-    });
-  };
-
   // Buy-Box handlers
   const handleSaveBuyBox = (input: Omit<BuyBox, 'id' | 'userId' | 'createdAt'> & { id?: string }) => {
     updateWorkspace((prev) => {
@@ -2334,19 +2297,6 @@ export default function App() {
                     <option value="pre_fc">Pre-Foreclosure Overlap</option>
                   </select>
 
-                  <button
-                    type="button"
-                    onClick={() => setAuctionFilterOnly((v) => !v)}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors ${
-                      auctionFilterOnly
-                        ? 'border-[#0B6B56] dark:border-[#4ECBA8] bg-[#0B6B56] dark:bg-[#4ECBA8] text-[#FFFFFF] dark:text-[#050911]'
-                        : 'border-[#E2EBEB] dark:border-[#172A46] bg-[#FFFFFF] dark:bg-[#08101C] text-[#08101C] dark:text-slate-200'
-                    }`}
-                  >
-                    <Gavel className="h-3.5 w-3.5" />
-                    Live Auctions
-                  </button>
-
                   {workspace.buyBoxes.length > 0 && (
                     <div className="flex items-center gap-1.5 min-w-0">
                       <SlidersHorizontal className="h-3.5 w-3.5 text-slate-400 shrink-0" />
@@ -2458,12 +2408,11 @@ export default function App() {
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         Zoom out on the map, clear active filters, or search another US county, city, or state.
                       </p>
-                      {(activeBuyBoxFilterId || auctionFilterOnly || !isNationalBrowse || viewportBounds) && (
+                      {(activeBuyBoxFilterId || !isNationalBrowse || viewportBounds) && (
                         <button
                           type="button"
                           onClick={() => {
                             setActiveBuyBoxFilterId('');
-                            setAuctionFilterOnly(false);
                             setViewportBounds(null);
                             void runSearch({});
                           }}
@@ -2814,8 +2763,6 @@ export default function App() {
                 onSkipTraceProperty={handleSkipTraceProperty}
                 onLinkExistingPerson={handleLinkPropertyPerson}
                 onSaveDocument={handleSaveDocument}
-                onToggleWatchAuction={handleToggleWatchAuction}
-                onPlaceAuctionBid={handlePlaceAuctionBid}
                 onOpenPersonInCrm={(personId) => {
                   setDossierPropertyId(null);
                   setFocusedPersonId(personId);

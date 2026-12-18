@@ -157,16 +157,16 @@ export const MarketResearchView: React.FC<MarketResearchViewProps> = ({
         </div>
 
         <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-4">
-          <p className="text-xs text-slate-500 dark:text-slate-400">County Assessor / Sheriff</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">County Assessor / Probate Court</p>
           <p className="mt-1 font-mono text-xl font-bold text-slate-900 dark:text-white tabular-nums">
             {countyRes.countyMarketMetrics.investorSharePct > 0
               ? `${countyRes.countyMarketMetrics.investorSharePct}%`
-              : 'Single-Day Sale'}
+              : countyRes.state}
           </p>
           <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
             {countyRes.countyMarketMetrics.medianSalePrice > 0
               ? `Median ${formatCurrency(countyRes.countyMarketMetrics.medianSalePrice)}`
-              : countyRes.sheriffSale.officeName}
+              : countyRes.probateCourtClerk.officeName}
           </p>
         </div>
       </div>

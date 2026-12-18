@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart2,
-  Bell,
   BookOpen,
   Briefcase,
   Calculator,
@@ -13,7 +12,6 @@ import {
   Download,
   ExternalLink,
   FileText,
-  Gavel,
   Landmark,
   Lock,
   Mail,
@@ -90,8 +88,6 @@ interface PropertyDossierModalProps {
     title: string;
     content: string;
   }) => Promise<void>;
-  onToggleWatchAuction: (propertyId: string) => void;
-  onPlaceAuctionBid: (propertyId: string, bidAmount: number) => Promise<void>;
   onOpenPersonInCrm: (personId: string) => void;
   onOpenMarketResearch?: (property: PropertyRecord) => void;
   onOpenUpgradeModal: () => void;
@@ -125,8 +121,8 @@ const ProbateComplianceGuidancePanel: React.FC<{ property: PropertyRecord }> = (
   const hasCounsel = Boolean(property.probateAttorney && !/pro se/i.test(property.probateAttorney));
 
   const timingNote =
-    property.status === 'auction'
-      ? 'AUCTION STAGE: Verify court confirmation requirements, deposit cashier check rules, statutory redemption or overbid upset-bid periods, and municipal lien payoff before placing a bid.'
+    property.status === 'reentered_probate'
+      ? 'RE-ENTERED PROBATE: Prior escrow or closing fell through. Confirm updated Letters Testamentary status and reach out promptly with cash proof-of-funds.'
       : daysSinceFiling <= 14
         ? `EARLY FILING (${daysSinceFiling}d): Respect a 7–14 day family bereavement window before aggressive cold calling. Lead with low-pressure USPS empathy mail or counsel coordination first.`
         : daysSinceFiling <= 45
@@ -176,7 +172,7 @@ const ProbateComplianceGuidancePanel: React.FC<{ property: PropertyRecord }> = (
           </p>
           <ul className="space-y-1.5 text-slate-600 dark:text-slate-300 leading-relaxed">
             <li>• <strong>Verify Letters Testamentary / Administration:</strong> Confirm the executor has legal authority to sign before advancing earnest money.</li>
-            <li>• <strong>Independent vs. Dependent Probate:</strong> Court-supervised (dependent) estates may require formal court confirmation and statutory overbid hearings in open court.</li>
+            <li>• <strong>Independent vs. Dependent Probate:</strong> Court-supervised (dependent) estates require court confirmation and formal inventory filings prior to property conveyance.</li>
             <li>• <strong>Creditor Claim Window:</strong> Most states enforce a <strong>3–6 month creditor period</strong>; coordinate closing through a probate-experienced title company or escrow attorney.</li>
             <li>• <strong>Payoffs at Settlement:</strong> Mortgage arrears, HOA liens, and {formatCurrency(property.assessorData.taxDelinquencyAmount)} delinquent county taxes settle out of estate proceeds at closing.</li>
           </ul>
@@ -278,8 +274,6 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
   onSkipTraceProperty,
   onLinkExistingPerson,
   onSaveDocument,
-  onToggleWatchAuction,
-  onPlaceAuctionBid,
   onOpenPersonInCrm,
   onOpenMarketResearch,
   onOpenUpgradeModal,
@@ -314,16 +308,6 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [isFullscreenLightbox, mediaResolution.photos.length]);
-
-  // Auction state
-  const [auctionRegistered, setAuctionRegistered] = useState<boolean>(
-    Boolean(property.auctionData?.isRegistered)
-  );
-  const [customBid, setCustomBid] = useState<number>(
-    property.auctionData ? property.auctionData.currentBid + property.auctionData.bidIncrement : 0
-  );
-  const [bidNotice, setBidNotice] = useState<string | null>(null);
-  const [isBidding, setIsBidding] = useState(false);
 
   // Prob8 Institutional Multi-Asset Underwriting State
   const [strategy, setStrategy] = useState<InvestmentStrategy>('flip');
@@ -613,23 +597,6 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const handleSubmitBid = async () => {
-    if (!property.auctionData) return;
-    if (!auctionRegistered) {
-      setBidNotice('Verify your bidder registration checkbox before submitting a bid.');
-      return;
-    }
-    setIsBidding(true);
-    setBidNotice(null);
-    try {
-      await onPlaceAuctionBid(property.id, customBid);
-      setBidNotice(`Live bid of ${formatCurrency(customBid)} submitted to ${property.auctionData.auctionPortalName}.`);
-      setCustomBid(customBid + property.auctionData.bidIncrement);
-    } finally {
-      setIsBidding(false);
-    }
-  };
-
   const handleSendUserEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     const safeTo = sanitizeEmail(emailTo);
@@ -798,7 +765,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
 
         <div className="flex-1 overflow-y-auto px-4 md:px-8 py-6">
           <div className="mx-auto max-w-[1440px]">
-            {/* TAB 1: OVERVIEW, MEDIA CAROUSEL & LIVE AUCTION HUB */}
+            {/* TAB 1: OVERVIEW & MEDIA */}
             {activeTab === 'overview' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-7 space-y-4">
@@ -932,130 +899,6 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                     />
                   )}
 
-                  {/* Localized County Sheriff Sale & Official Portal Hub */}
-                  {property.auctionData && (
-                    <section className="rounded-2xl border border-[#0B6B56]/30 dark:border-[#4ECBA8]/30 bg-[#F6F9FA] dark:bg-[#08101C] p-5 space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                            <Gavel className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
-                            {property.auctionData.auctionType} · {countyResources.sheriffSale.officeName}
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            {countyResources.sheriffSale.typicalSaleDuration} · Sale Date{' '}
-                            {formatDateShort(property.auctionData.startsAt)} · Min Deposit{' '}
-                            {formatCurrency(property.auctionData.depositRequired)}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onToggleWatchAuction(property.id)}
-                          className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold ${
-                            property.isWatchedAuction
-                              ? 'bg-[#0B6B56] text-white'
-                              : 'border border-[#E2EBEB] dark:border-[#172A46] text-[#0B6B56] dark:text-[#8DF4D6]'
-                          }`}
-                        >
-                          <Bell className="h-3.5 w-3.5" />
-                          {property.isWatchedAuction ? 'Sale Reminder Set' : 'Watch Sale Date'}
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs">
-                        <div className="rounded-xl bg-white dark:bg-[#050911] border border-[#E2EBEB] dark:border-[#172A46] p-3">
-                          <span className="font-sans text-slate-500 dark:text-slate-400">Opening / Min Bid</span>
-                          <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white tabular-nums">
-                            {property.auctionData.openingBid > 0
-                              ? formatCurrency(property.auctionData.openingBid)
-                              : 'Verify on County Notice'}
-                          </p>
-                        </div>
-                        <div className="rounded-xl bg-white dark:bg-[#050911] border border-[#E2EBEB] dark:border-[#172A46] p-3">
-                          <span className="font-sans text-slate-500 dark:text-slate-400">Sale Format</span>
-                          <p className="mt-0.5 text-xs font-bold text-[#0B6B56] dark:text-[#8DF4D6]">
-                            {countyResources.sheriffSale.typicalSaleDuration}
-                          </p>
-                        </div>
-                        <div className="rounded-xl bg-white dark:bg-[#050911] border border-[#E2EBEB] dark:border-[#172A46] p-3">
-                          <span className="font-sans text-slate-500 dark:text-slate-400">Bidder Deposit</span>
-                          <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white tabular-nums">
-                            {formatCurrency(property.auctionData.depositRequired)}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        <p>
-                          <span className="font-semibold text-slate-800 dark:text-white">State Statutory Schedule:</span>{' '}
-                          {property.auctionData.saleScheduleNote || countyResources.sheriffSale.statutorySchedule}
-                        </p>
-                        <p>
-                          <span className="font-semibold text-slate-800 dark:text-white">Bidder Enrollment Rule:</span>{' '}
-                          {countyResources.sheriffSale.registrationRequirement}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 border-t border-[#0B6B56]/20 dark:border-[#4ECBA8]/20 pt-3">
-                        <a
-                          href={property.auctionData.portalUrl || countyResources.sheriffSale.portalUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B6B56] hover:bg-[#085443] dark:bg-[#4ECBA8] dark:hover:bg-[#8DF4D6] px-3.5 text-xs font-semibold text-white dark:text-[#050911] whitespace-nowrap"
-                        >
-                          Open County Sheriff Portal
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                        <a
-                          href={property.auctionData.registrationUrl || countyResources.sheriffSale.registrationUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3.5 text-xs font-semibold text-[#08101C] dark:text-[#8DF4D6] hover:border-[#0B6B56] whitespace-nowrap"
-                        >
-                          County Bidder Registration
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      </div>
-
-                      {property.auctionData.isVerifiedLivePortal && property.auctionData.portalUrl ? (
-                        <div className="flex flex-wrap items-center gap-3 border-t border-[#0B6B56]/15 pt-3">
-                          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={auctionRegistered}
-                              onChange={(e) => setAuctionRegistered(e.target.checked)}
-                              className="h-4 w-4 accent-[#0B6B56] dark:accent-[#4ECBA8]"
-                            />
-                            Confirm active bidder registration on county portal
-                          </label>
-                          <div className="flex items-center gap-2 ml-auto">
-                            <input
-                              type="number"
-                              aria-label="In-app auction bid amount"
-                              value={customBid}
-                              onChange={(e) => setCustomBid(Number(e.target.value) || 0)}
-                              className="w-28 h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono text-xs text-slate-900 dark:text-white"
-                            />
-                            <button
-                              type="button"
-                              disabled={isBidding}
-                              onClick={handleSubmitBid}
-                              className="h-9 rounded-xl bg-[#0B6B56] hover:bg-[#085443] dark:bg-[#4ECBA8] dark:hover:bg-[#8DF4D6] px-4 text-xs font-semibold text-white dark:text-[#050911]"
-                            >
-                              {isBidding ? 'Logging...' : 'Log Portal Bid'}
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          County sheriff sales require official bidder registration and deposit directly through the{' '}
-                          {countyResources.county}, {countyResources.state} portal above prior to auction day.
-                        </p>
-                      )}
-                      {bidNotice && (
-                        <p className="text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">{bidNotice}</p>
-                      )}
-                    </section>
-                  )}
                 </div>
 
                 {/* Right Valuation + Connected People */}
@@ -2238,41 +2081,6 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         >
                           Open County Assessor Parcel Portal &rarr;
                         </a>
-                      </div>
-                      <div className="rounded-xl border border-[#0B6B56]/30 dark:border-[#4ECBA8]/30 bg-[#F6F9FA] dark:bg-[#050911] p-4 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="font-semibold text-slate-900 dark:text-white">
-                            {countyResources.sheriffSale.officeName}
-                          </p>
-                          <span className="font-mono text-[11px] font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">
-                            {countyResources.sheriffSale.typicalSaleDuration}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {countyResources.sheriffSale.statutorySchedule}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                          <span className="font-semibold text-slate-700 dark:text-slate-200">Bidder Registration:</span>{' '}
-                          {countyResources.sheriffSale.registrationRequirement}
-                        </p>
-                        <div className="flex flex-wrap gap-3 pt-1">
-                          <a
-                            href={countyResources.sheriffSale.portalUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-block text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6] hover:underline"
-                          >
-                            Open Sheriff Sale Portal &rarr;
-                          </a>
-                          <a
-                            href={countyResources.sheriffSale.registrationUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-block text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6] hover:underline"
-                          >
-                            Official Bidder Registration &rarr;
-                          </a>
-                        </div>
                       </div>
                     </div>
                   </div>

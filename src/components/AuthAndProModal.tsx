@@ -20,7 +20,7 @@ interface AuthAndProModalProps {
 }
 
 const PRO_CAPABILITIES = [
-  '100% Nationwide Active Probate Leads & Live County Auctions (All 50 States + DC)',
+  '100% Nationwide Active Probate Leads & Court Docket Updates (All 50 States + DC)',
   'Prob8 Institutional Multi-Strategy Underwriting (Flip, BRRRR, Rental, Trailer Parks)',
   'Built-In Zero-Key Public Records + OSINT Skip Tracing & Auto-CRM Linking',
   '1-Click Hardware-Matched Local Ollama, Free Gemini AI, or Browser WebLLM',
@@ -109,7 +109,7 @@ export const AuthAndProModal: React.FC<AuthAndProModalProps> = ({
       }
     }
     onUpdateProfile({ pushToken: `web-push-${Date.now().toString(36)}` });
-    setStatusMessage('Push alerts activated for Buy-Boxes & Auctions.');
+    setStatusMessage('Push alerts activated for Buy-Boxes & Docket Updates.');
   };
 
   return (

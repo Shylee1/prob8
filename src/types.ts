@@ -9,7 +9,7 @@ export type PropertyType =
   | 'Land'
   | 'Commercial';
 
-export type PropertyStatus = 'active' | 'auction' | 'purged_sold' | 'no_longer_available';
+export type PropertyStatus = 'active' | 'purged_sold' | 'no_longer_available' | 'reentered_probate';
 
 export type PipelineStage =
   | 'New Probate Lead'
@@ -57,8 +57,7 @@ export type EngagementChannel =
   | 'loi'
   | 'offer'
   | 'note'
-  | 'skip_trace'
-  | 'auction_bid';
+  | 'skip_trace';
 
 export interface AIConfig {
   mode: 'built_in' | 'gemini_free' | 'local_webllm' | 'ollama_local' | 'byo_api';
@@ -97,7 +96,6 @@ export interface NotificationPreferences {
   buyBoxNewFilings: boolean;
   courthouseSyncSummary: boolean;
   purgedSoldAlerts: boolean;
-  auctionOverbidCountdown: boolean;
   priceDropAndMao: boolean;
   taxDelinquencyAndPreFc: boolean;
   skipTraceComplete: boolean;
@@ -108,10 +106,29 @@ export interface NotificationPreferences {
   affiliateAndSecurity: boolean;
 }
 
+export interface UnderwritingAssumptions {
+  flipMaoPct: number;
+  rehabContingencyPct: number;
+  holdingMonths: number;
+  refiLtvPct: number;
+  closingCostPct: number;
+  vacancyRatePct: number;
+}
+
+export interface PrivacyPreferences {
+  doNotSellOrShare: boolean;
+  essentialStorageOnly: boolean;
+  marketingOptIn: boolean;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
   fullName: string;
+  homeState?: string;
+  companyName?: string;
+  companyLogoUrl?: string;
+  mfaEnabled?: boolean;
   partnerHandle?: string;
   subscriptionTier: SubscriptionTier;
   trialEndsAt?: string;
@@ -121,6 +138,9 @@ export interface UserProfile {
   aiConfig: AIConfig;
   emailConfig?: EmailConfig;
   notificationPreferences?: NotificationPreferences;
+  defaultUnderwritingAssumptions?: UnderwritingAssumptions;
+  privacyPreferences?: PrivacyPreferences;
+  acceptedStateTermsAt?: string;
   affiliateCode: string;
   referredBy?: string;
   createdAt: string;
@@ -130,25 +150,32 @@ export interface RegisteredUserRecord {
   id: string;
   email: string;
   fullName: string;
+  homeState?: string;
   partnerHandle?: string;
   signedUpAt: string;
   subscriptionTier: SubscriptionTier;
   isAdmin: boolean;
   forcePasswordChange: boolean;
+  mfaEnabled?: boolean;
   status?: 'active' | 'suspended';
   passwordHashOrPlain?: string;
 }
 
 export type PaymentProcessorId =
+  | 'paypal'
+  | 'polar'
+  | 'creem'
   | 'paddle'
+  | 'fastspring'
+  | 'dodo'
   | 'square'
-  | 'authorizenet'
-  | 'paypal';
+  | 'authorizenet';
 
 export interface PaymentProcessorConfig {
   activeProcessor: PaymentProcessorId;
   merchantAccountId: string;
   webhookSigningSecret: string;
+  apiToken?: string;
   testMode: boolean;
   updatedAt: string;
 }
@@ -398,32 +425,54 @@ export interface ComparableSale {
   pricePerSqft: number;
 }
 
-export interface AuctionData {
-  auctionType: 'Sheriff Sale' | 'Probate Court Overbid' | 'Online County Auction';
-  auctionPortalName: string;
-  portalUrl?: string;
-  registrationUrl?: string;
-  saleScheduleNote?: string;
-  startsAt: string;
-  endsAt: string;
-  openingBid: number;
-  currentBid: number;
-  bidIncrement: number;
-  depositRequired: number;
-  reserveMet: boolean;
-  bidCount: number;
-  registrationOpen: boolean;
-  isRegistered?: boolean;
-  isVerifiedLivePortal?: boolean;
-  rulesSummary: string;
-  lastPolledAt: string;
-}
-
 export interface CourtClerkNote {
   id: string;
   date: string;
   author: string;
   note: string;
+}
+
+export interface CourtMinuteRecord {
+  id: string;
+  date: string;
+  title: string;
+  description: string;
+  judgeOrClerk?: string;
+  sourceUrl?: string;
+  sha256: string;
+}
+
+export interface DocketDocumentRecord {
+  id: string;
+  title: string;
+  documentType: 'petition' | 'letters_testamentary' | 'inventory' | 'creditor_notice' | 'order_of_sale' | 'tax_roll' | 'docket_snapshot' | 'probate_filing';
+  filedDate?: string;
+  sourceUrl?: string;
+  extractionMethod: 'deterministic_pdf' | 'docling_ocr' | 'tesseract_ocr' | 'qwen_vl_fallback' | 'html_turndown';
+  ocrConfidence: number;
+  extractedTextSnippet?: string;
+  sha256: string;
+}
+
+export interface PropertyChangeEvent {
+  id: string;
+  propertyId: string;
+  caseNumber: string;
+  changeType:
+    | 'new_filing'
+    | 'new_court_minute'
+    | 'new_docket_pdf'
+    | 'valuation_change'
+    | 'tax_delinquency_change'
+    | 'status_no_longer_available'
+    | 'reentered_probate'
+    | 'executor_updated';
+  fieldName: string;
+  previousValue?: string;
+  nextValue?: string;
+  summary: string;
+  sourceLabel: string;
+  detectedAt: string;
 }
 
 export interface PropertyRecord {
@@ -469,8 +518,13 @@ export interface PropertyRecord {
   isVacant: boolean;
   preForeclosureOverlap: boolean;
   comps: ComparableSale[];
-  auctionData?: AuctionData;
-  isWatchedAuction?: boolean;
+  courtDocketUrl?: string;
+  countySearchUrl?: string;
+  docketSha256?: string;
+  vaultNodePath?: string;
+  courtMinutes?: CourtMinuteRecord[];
+  docketDocuments?: DocketDocumentRecord[];
+  changeHistory?: PropertyChangeEvent[];
   courtClerkNotes?: CourtClerkNote[];
   lastSyncedAt: string;
 }
@@ -626,14 +680,6 @@ export interface CountyResource {
     portalUrl: string;
     millageSummary: string;
   };
-  sheriffSale: {
-    officeName: string;
-    portalUrl: string;
-    registrationUrl: string;
-    statutorySchedule: string;
-    typicalSaleDuration: string;
-    registrationRequirement: string;
-  };
   stateProbateRules: {
     administrationTypes: string;
     creditorClaimWindow: string;
@@ -653,3 +699,72 @@ export interface CountyResource {
     description: string;
   }>;
 }
+
+export interface UserNotificationRecord {
+  id: string;
+  userId: string;
+  propertyId?: string;
+  category:
+    | 'property_diff'
+    | 'reentered_probate'
+    | 'no_longer_available'
+    | 'buybox_match'
+    | 'admin_broadcast'
+    | 'security'
+    | 'billing'
+    | 'affiliate';
+  title: string;
+  message: string;
+  highlightField?: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface SystemAuditLogRecord {
+  id: string;
+  actorEmail: string;
+  actorRole: string;
+  action: string;
+  resourceType: string;
+  resourceId?: string;
+  stateCode?: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface SystemErrorTelemetryRecord {
+  id: string;
+  source: 'client' | 'server' | 'crawler' | 'webhook';
+  severity: 'info' | 'warn' | 'error' | 'critical';
+  route: string;
+  errorMessage: string;
+  stackTrace?: string;
+  userEmail?: string;
+  resolved: boolean;
+  createdAt: string;
+}
+
+export interface PrivacyOptOutRequest {
+  id: string;
+  requesterEmail: string;
+  stateCode: string;
+  requestType: 'data_export' | 'right_to_delete' | 'do_not_sell_share' | 'owner_suppression' | 'tcpa_global_stop';
+  targetPhoneOrAddress?: string;
+  status: 'pending' | 'verified' | 'completed' | 'rejected';
+  notes?: string;
+  createdAt: string;
+  resolvedAt?: string;
+}
+
+export interface AgentApiKeyRecord {
+  id: string;
+  userId: string;
+  label: string;
+  keyPrefix: string;
+  scopes: string[];
+  rateLimitRpm: number;
+  lastUsedAt?: string;
+  revokedAt?: string;
+  createdAt: string;
+}
+

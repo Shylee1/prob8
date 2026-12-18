@@ -7,7 +7,6 @@ import {
   ExternalLink,
   FileText,
   Flame,
-  Gavel,
   MapPin,
   TrendingUp,
 } from 'lucide-react';
@@ -90,14 +89,6 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
                 19x Satellite Parcel
               </span>
             </div>
-          )}
-          {property.status === 'auction' && property.auctionData && (
-            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-[#08101C]/92 border border-[#4ECBA8]/50 px-2 py-0.5 text-[10px] font-bold text-[#8DF4D6] shadow">
-              <Gavel className="h-2.5 w-2.5" />
-              {property.auctionData.bidCount > 0
-                ? `Bid ${formatCurrency(property.auctionData.currentBid)}`
-                : `Sheriff Sale · ${property.auctionData.startsAt.slice(0, 10)}`}
-            </span>
           )}
         </button>
 

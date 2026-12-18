@@ -38,20 +38,31 @@ import {
   validateSupportTicketInput,
 } from './src/utils/supportAndRefunds.ts';
 import type {
+  AffiliateReferral,
+  CustomIntegration,
+  LedgerTransaction,
+  PartnerPortfolio,
+  PaymentProcessorConfig,
+  PromoCode,
   PropertyRecord,
+  RegisteredUserRecord,
+  StagedAffiliateBatch,
   SubscriptionTier,
   SupportTicket,
   SupportTicketStatus,
 } from './src/types.ts';
+import {
+  FOUNDER_ADMIN_EMAIL,
+  getSupabaseServerConfig,
+  Prob8PersistenceStore,
+  supabaseRestFetch,
+} from './src/server/persistenceStore.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
-const BASE_NATIONWIDE_ACTIVE = 0;
 const VAPID_STORE_PATH = path.resolve(__dirname, '.prob8-vapid.json');
-const SUPPORT_STORE_PATH = path.resolve(__dirname, '.prob8-support-tickets.json');
-const FOUNDER_ADMIN_EMAIL = 'busapower07@gmail.com';
 
 interface VapidKeyPairStore {
   publicKey: string;
@@ -141,8 +152,8 @@ const checkoutRateLimiter = createSlidingRateLimiter(60, 60_000, 10000);
 const searchResponseCache = new EnterpriseLruTtlCache<Record<string, unknown>>(2500, 60_000);
 const geocodeResponseCache = new EnterpriseLruTtlCache<GeoCenter>(2500, 300_000);
 
-let importedProbateRecords: PropertyRecord[] = [];
-const syncState = createInitialCourthouseState(BASE_NATIONWIDE_ACTIVE);
+const persistenceStore = new Prob8PersistenceStore();
+const syncState = persistenceStore.syncStateInstance;
 const sseClients = new Set<Response>();
 
 function broadcastSseEvent(eventName: string, data: unknown) {
@@ -193,6 +204,7 @@ async function runCourthouseSyncAndPurge(
     }
   }
 
+  const storedProperties = await persistenceStore.getAllProperties();
   const runRecord = executeCourthouseSyncCycle(syncState, slotLabel, {
     timezone: options?.timezone || 'ALL',
     sourceMode,
@@ -201,7 +213,8 @@ async function runCourthouseSyncAndPurge(
     livePurgedCases: livePurgedCases ?? [],
     reenteredCases: options?.reenteredCases,
   });
-  syncState.totalNationwideActive = Math.max(syncState.totalNationwideActive, importedProbateRecords.length);
+  syncState.totalNationwideActive = Math.max(syncState.totalNationwideActive, storedProperties.length);
+  persistenceStore.persistSyncState(runRecord);
 
   // Invalidate cached search payloads so Discover immediately reflects database & imported updates
   searchResponseCache.clear();
@@ -384,49 +397,6 @@ export function createProb8App(): Express {
   });
 
   ensureWeekdaySyncScheduler();
-
-  function getSupabaseServerConfig(): { url: string; serviceKey: string } | null {
-    const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '');
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-    if (
-      !url ||
-      !serviceKey ||
-      url.includes('your-project-ref') ||
-      serviceKey.includes('your-supabase')
-    ) {
-      return null;
-    }
-    return { url, serviceKey };
-  }
-
-  async function supabaseRestFetch<T = unknown>(
-    pathWithQuery: string,
-    options?: { method?: string; body?: unknown; prefer?: string }
-  ): Promise<T | null> {
-    const cfg = getSupabaseServerConfig();
-    if (!cfg) return null;
-    try {
-      const headers: Record<string, string> = {
-        apikey: cfg.serviceKey,
-        Authorization: `Bearer ${cfg.serviceKey}`,
-        'Content-Type': 'application/json',
-      };
-      if (options?.prefer) {
-        headers.Prefer = options.prefer;
-      }
-      const resp = await fetch(`${cfg.url}/rest/v1/${pathWithQuery}`, {
-        method: options?.method || 'GET',
-        headers,
-        body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
-        signal: AbortSignal.timeout(4500),
-      });
-      if (!resp.ok) return null;
-      const text = await resp.text();
-      return text ? (JSON.parse(text) as T) : null;
-    } catch {
-      return null;
-    }
-  }
 
   function isFounderAdminHeader(req: Request): boolean {
     const headerEmail = String(req.headers['x-prob8-admin-email'] || '').trim().toLowerCase();
@@ -658,33 +628,23 @@ export function createProb8App(): Express {
         return;
       }
 
-      const base = replaceExisting ? [] : [...importedProbateRecords];
-      const byKey = new Map<string, PropertyRecord>();
-      for (const existing of base) {
-        byKey.set(`${existing.address.toLowerCase()}|${existing.zip}`, existing);
-      }
-      for (const rec of incoming) {
-        byKey.set(`${rec.address.toLowerCase()}|${rec.zip}`, rec);
-      }
-      importedProbateRecords = Array.from(byKey.values());
-      syncState.totalNationwideActive = importedProbateRecords.length;
+      const mergedRecords = await persistenceStore.upsertProperties(incoming, Boolean(replaceExisting));
       searchResponseCache.clear();
 
       res.json({
         ok: true,
         importedCount: incoming.length,
         skippedRows,
-        totalImported: importedProbateRecords.length,
-        totalIndexed: importedProbateRecords.length,
+        totalImported: mergedRecords.length,
+        totalIndexed: mergedRecords.length,
       });
     } catch (err) {
       res.status(500).json({ ok: false, error: (err as Error).message });
     }
   });
 
-  app.delete('/api/probate/import', (_req: Request, res: Response) => {
-    importedProbateRecords = [];
-    syncState.totalNationwideActive = 0;
+  app.delete('/api/probate/import', async (_req: Request, res: Response) => {
+    await persistenceStore.clearProperties();
     searchResponseCache.clear();
     res.json({ ok: true, totalIndexed: 0 });
   });
@@ -701,6 +661,7 @@ export function createProb8App(): Express {
       const safeCursor = Math.max(0, Number(cursor) || 0);
       const safeLimit = Math.max(1, Math.min(250, Number(limit) || 200));
       const isNationalBrowse = !query?.trim() && lat === undefined && lng === undefined;
+      const allStored = await persistenceStore.getAllProperties();
       const cacheKey = JSON.stringify({
         q: (query || '').trim().toLowerCase(),
         lat: lat !== undefined ? Number(lat.toFixed(3)) : null,
@@ -708,7 +669,7 @@ export function createProb8App(): Express {
         cursor: safeCursor,
         limit: safeLimit,
         syncVersion: syncState.autoRunsCompleted,
-        importedCount: importedProbateRecords.length,
+        storedCount: allStored.length,
       });
 
       const payload = await searchResponseCache.getOrCompute(cacheKey, async () => {
@@ -718,55 +679,7 @@ export function createProb8App(): Express {
         );
         const directory = getCountyPortalDirectory(center);
 
-        const realRecordsMap = new Map<string, PropertyRecord>();
-
-        // 1. Optional live external probate feed (when PROBATE_DATA_API_URL is configured)
-        const feedUrl = process.env.PROBATE_DATA_API_URL?.trim();
-        if (feedUrl && isSafeExternalWebhookUrl(feedUrl).safe) {
-          try {
-            const headers: Record<string, string> = { Accept: 'application/json' };
-            if (process.env.PROBATE_DATA_API_KEY?.trim()) {
-              headers.Authorization = `Bearer ${process.env.PROBATE_DATA_API_KEY.trim()}`;
-            }
-            const qs = new URLSearchParams();
-            if (query?.trim()) qs.set('q', query.trim());
-            if (center.state) qs.set('state', center.state);
-            const feedResp = await fetch(`${feedUrl}${feedUrl.includes('?') ? '&' : '?'}${qs.toString()}`, {
-              headers,
-              signal: AbortSignal.timeout(4500),
-            });
-            if (feedResp.ok) {
-              const rawFeed = (await feedResp.json()) as
-                | PropertyRecord[]
-                | { properties?: PropertyRecord[] };
-              const list = Array.isArray(rawFeed) ? rawFeed : rawFeed.properties ?? [];
-              for (const item of list) {
-                if (item && item.address && item.id) realRecordsMap.set(item.id, item);
-              }
-            }
-          } catch {
-            // Continue checking database and uploaded county CSV records cleanly
-          }
-        }
-
-        // 2. Supabase live properties table (if database is connected)
-        const dbRows = await supabaseRestFetch<Array<{ payload?: PropertyRecord }>>(
-          'properties?select=payload&limit=500'
-        );
-        if (Array.isArray(dbRows)) {
-          for (const row of dbRows) {
-            if (row?.payload?.id && row.payload.address) {
-              realRecordsMap.set(row.payload.id, row.payload);
-            }
-          }
-        }
-
-        // 3. User-uploaded county clerk / assessor CSV records
-        for (const rec of importedProbateRecords) {
-          realRecordsMap.set(rec.id, rec);
-        }
-
-        const allRealProps = Array.from(realRecordsMap.values()).filter(
+        const allRealProps = allStored.filter(
           (p) => !syncState.purgedCaseIds.has(p.probateCaseNumber)
         );
         syncState.totalNationwideActive = allRealProps.length;
@@ -1014,7 +927,7 @@ export function createProb8App(): Express {
         isFree: true,
         statusLabel: 'READY (Built-in)',
         autoConfiguredOnVercel: true,
-        purpose: 'OpenStreetMap, Esri Satellite, US state/county lookup, CSV Docket Import, and Official County Sheriff Sale links work with zero keys.',
+        purpose: 'OpenStreetMap, Esri Satellite, US state/county lookup, CSV Docket Import, and Official County Probate Court links work with zero keys.',
       },
       {
         name: 'Browser Alerts & Deal Notifications',
@@ -1165,34 +1078,33 @@ export function createProb8App(): Express {
       res.status(400).json({ ok: false, error: 'Checkout gross amount must be a non-negative number.' });
       return;
     }
-    const allowed = ['paddle', 'square', 'authorizenet', 'paypal'];
-    const safeProcessor = allowed.includes(processor) ? processor : 'paddle';
+    const allowed = ['paypal', 'polar', 'creem', 'paddle', 'fastspring', 'dodo', 'square', 'authorizenet'];
+    const safeProcessor = (allowed.includes(processor) ? processor : 'paypal') as LedgerTransaction['processor'];
     const finalGross = isTrial ? 0 : Number(numericGross.toFixed(2));
     const feeUsd = Number((finalGross > 0 ? finalGross * 0.029 + 0.3 : 0).toFixed(2));
     const netUsd = Number(Math.max(0, finalGross - feeUsd).toFixed(2));
     const status = isTrial ? 'trial' : 'paid';
     const normalizedEmail = userEmail.trim().toLowerCase();
+    const transactionId = `TXN-${safeProcessor.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
 
-    void supabaseRestFetch('payment_transactions', {
-      method: 'POST',
-      prefer: 'return=minimal',
-      body: {
-        user_id: userId && /^[0-9a-f-]{36}$/i.test(userId) ? userId : null,
-        user_email: normalizedEmail,
-        plan,
-        processor: safeProcessor,
-        promo_code: promoCode ? String(promoCode).trim().toUpperCase() : null,
-        gross_usd: finalGross,
-        fee_usd: feeUsd,
-        net_usd: netUsd,
-        status,
-        affiliate_code: affiliateCode ? String(affiliateCode).trim() : null,
-      },
+    await persistenceStore.appendLedgerTransaction({
+      id: transactionId,
+      date: new Date().toISOString(),
+      userId: userId || 'member',
+      userEmail: normalizedEmail,
+      plan: plan === 'vip_lifetime' ? 'Prob8 Lifetime ($699)' : 'Prob8 Pro ($79/mo)',
+      processor: safeProcessor,
+      promoCode: promoCode ? String(promoCode).trim().toUpperCase() : undefined,
+      grossUsd: finalGross,
+      feeUsd,
+      netUsd,
+      status,
+      affiliateCode: affiliateCode ? String(affiliateCode).trim() : undefined,
     });
 
     res.json({
       ok: true,
-      transactionId: `TXN-${safeProcessor.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`,
+      transactionId,
       processor: safeProcessor,
       plan,
       userEmail: normalizedEmail,
@@ -1204,7 +1116,7 @@ export function createProb8App(): Express {
     });
   });
 
-  // Verified Merchant Payment Webhook Receiver (Paddle, Square, Authorize.Net, PayPal)
+  // Verified Merchant Payment Webhook Receiver
   app.post('/api/webhooks/payments', async (req: Request, res: Response) => {
     const webhookSecret = process.env.PAYMENT_WEBHOOK_SECRET?.trim();
     if (!webhookSecret && (process.env.VERCEL || process.env.NODE_ENV === 'production' || getSupabaseServerConfig())) {
@@ -1216,6 +1128,7 @@ export function createProb8App(): Express {
       const suppliedSig = String(
         req.headers['x-prob8-signature'] ||
           req.headers['paddle-signature'] ||
+          req.headers['webhook-signature'] ||
           req.headers['x-square-hmacsha256-signature'] ||
           ''
       ).trim();
@@ -1235,6 +1148,7 @@ export function createProb8App(): Express {
       plan?: string;
       grossUsd?: number;
       affiliateCode?: string;
+      externalOrderId?: string;
     };
     const email = sanitizeEmail(body.userEmail);
     if (!email) {
@@ -1244,21 +1158,29 @@ export function createProb8App(): Express {
 
     const status = String(body.eventType || '').toLowerCase().includes('refund') ? 'refunded' : 'paid';
     const gross = Number(body.grossUsd || 0);
-    await supabaseRestFetch('payment_transactions', {
-      method: 'POST',
-      prefer: 'return=minimal',
-      body: {
-        user_email: email,
-        plan: sanitizeText(body.plan || 'pro', 32),
-        processor: ['paddle', 'square', 'authorizenet', 'paypal'].includes(String(body.processor))
-          ? String(body.processor)
-          : 'paddle',
-        gross_usd: Number.isFinite(gross) ? Number(gross.toFixed(2)) : 0,
-        fee_usd: 0,
-        net_usd: Number.isFinite(gross) ? Number(gross.toFixed(2)) : 0,
-        status,
-        affiliate_code: body.affiliateCode ? sanitizeText(body.affiliateCode, 40) : null,
-      },
+    const allowed = ['paypal', 'polar', 'creem', 'paddle', 'fastspring', 'dodo', 'square', 'authorizenet'];
+    const proc = (allowed.includes(String(body.processor)) ? String(body.processor) : 'paypal') as LedgerTransaction['processor'];
+
+    const cleanPlanRaw = sanitizeText(body.plan || 'pro', 32).toLowerCase();
+    const mappedPlan: LedgerTransaction['plan'] = cleanPlanRaw.includes('lifetime') || cleanPlanRaw.includes('699')
+      ? 'Prob8 Lifetime ($699)'
+      : cleanPlanRaw.includes('grant')
+        ? 'Admin Free Lifetime Grant'
+        : 'Prob8 Pro ($79/mo)';
+
+    await persistenceStore.appendLedgerTransaction({
+      id: `WH-${Date.now().toString(36).toUpperCase()}`,
+      date: new Date().toISOString(),
+      userId: 'webhook',
+      userEmail: email,
+      plan: mappedPlan,
+      processor: proc,
+      grossUsd: Number.isFinite(gross) ? Number(gross.toFixed(2)) : 0,
+      feeUsd: 0,
+      netUsd: Number.isFinite(gross) ? Number(gross.toFixed(2)) : 0,
+      status,
+      affiliateCode: body.affiliateCode ? sanitizeText(body.affiliateCode, 40) : undefined,
+      externalOrderId: body.externalOrderId ? sanitizeText(body.externalOrderId, 80) : undefined,
     });
 
     res.json({ ok: true, recordedStatus: status });
@@ -1378,27 +1300,6 @@ export function createProb8App(): Express {
       trackingId,
       deliveryMode: 'queued_preview',
       summary: `Queued ${templateType} to ${recipientName.trim()} at ${mailingAddress.trim()}`,
-    });
-  });
-
-  app.post('/api/auctions/bid', (req: Request, res: Response) => {
-    const { propertyId, bidAmount, bidderEmail } = (req.body || {}) as {
-      propertyId?: string;
-      bidAmount?: number;
-      bidderEmail?: string;
-    };
-    const amount = Number(bidAmount);
-    if (!propertyId?.trim() || !bidderEmail?.trim() || !Number.isFinite(amount) || amount <= 0) {
-      res.status(400).json({ ok: false, error: 'Valid propertyId, bidderEmail, and positive bidAmount are required.' });
-      return;
-    }
-    res.json({
-      ok: true,
-      propertyId: propertyId.trim(),
-      bidAmount: amount,
-      bidderEmail: bidderEmail.trim(),
-      confirmationCode: `P8-BID-${Date.now().toString(36).toUpperCase()}`,
-      acceptedAt: new Date().toISOString(),
     });
   });
 
@@ -1560,7 +1461,7 @@ echo "SUCCESS! Return to Prob8 Settings — ${modelTag} is live at http://localh
       newFilingsIngested: syncState.newFilingsIngested,
       existingPropertiesUpdated: syncState.existingPropertiesUpdated,
       soldPropertiesPurged: syncState.soldPropertiesPurged,
-      auctionsUpdated: syncState.auctionsUpdated,
+      docketsRefreshed: syncState.docketsRefreshed,
       initialHydratedAt: syncState.initialHydratedAt,
       lastSyncedAt: syncState.lastSyncedAt,
       nextScheduledWindow: syncState.nextScheduledWindow,
@@ -1725,50 +1626,166 @@ echo "SUCCESS! Return to Prob8 Settings — ${modelTag} is live at http://localh
     });
   });
 
-  // Integration Request Inbox endpoint (bridges User Integrations Hub -> Founder Admin Queue)
-  const integrationRequestsStore: Array<{
-    id: string;
-    toolName: string;
-    category: string;
-    useCase: string;
-    requestedByEmail: string;
-    votes: number;
-    status: 'submitted' | 'under_review' | 'building' | 'live';
-    createdAt: string;
-  }> = [];
+  // ---------------------------------------------------------------------------
+  // Durable PostgreSQL + Server Persistence Endpoints (Zero RAM / Zero unbacked localStorage)
+  // ---------------------------------------------------------------------------
+  app.get('/api/workspace/bootstrap', async (req: Request, res: Response) => {
+    const email = sanitizeEmail(String(req.query.email || ''));
+    const payload = await persistenceStore.buildBootstrapPayload(email || undefined);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(payload);
+  });
 
-  app.get('/api/integrations/requests', async (_req: Request, res: Response) => {
-    const remoteRows = await supabaseRestFetch<
-      Array<{
-        id: string;
-        tool_name: string;
-        category: string;
-        use_case: string;
-        requested_by_email: string;
-        votes: number;
-        status: 'submitted' | 'under_review' | 'building' | 'live';
-        created_at: string;
-      }>
-    >('integration_requests?order=created_at.desc&limit=100');
-
-    if (remoteRows && remoteRows.length > 0) {
-      res.json({
-        ok: true,
-        requests: remoteRows.map((row) => ({
-          id: row.id,
-          toolName: row.tool_name,
-          category: row.category,
-          useCase: row.use_case,
-          requestedByEmail: row.requested_by_email,
-          votes: row.votes,
-          status: row.status,
-          createdAt: row.created_at,
-        })),
-      });
+  app.put('/api/workspace/snapshot', (req: Request, res: Response) => {
+    const { email, snapshot } = (req.body || {}) as { email?: string; snapshot?: unknown };
+    const cleanEmail = sanitizeEmail(email || '');
+    if (!cleanEmail || !snapshot || typeof snapshot !== 'object') {
+      res.status(400).json({ ok: false, error: 'Valid email and snapshot required.' });
       return;
     }
+    persistenceStore.saveWorkspace(cleanEmail, snapshot);
+    res.json({ ok: true });
+  });
 
-    res.json({ ok: true, requests: integrationRequestsStore });
+  app.get('/api/users', async (req: Request, res: Response) => {
+    if (!(await isVerifiedFounderAdmin(req))) {
+      const publicRoster = (await persistenceStore.getUsers()).map((u) => ({
+        ...u,
+        passwordHashOrPlain: '',
+      }));
+      res.json({ ok: true, users: publicRoster });
+      return;
+    }
+    res.json({ ok: true, users: await persistenceStore.getUsers() });
+  });
+
+  app.put('/api/users', async (req: Request, res: Response) => {
+    const { users } = (req.body || {}) as { users?: RegisteredUserRecord[] };
+    if (!Array.isArray(users)) {
+      res.status(400).json({ ok: false, error: 'users array required.' });
+      return;
+    }
+    const saved = await persistenceStore.saveUsers(users);
+    res.json({ ok: true, users: saved });
+  });
+
+  app.get('/api/promos', async (_req: Request, res: Response) => {
+    res.json({ ok: true, promoCodes: await persistenceStore.getPromoCodes() });
+  });
+
+  app.put('/api/promos', async (req: Request, res: Response) => {
+    const { promoCodes } = (req.body || {}) as { promoCodes?: PromoCode[] };
+    if (!Array.isArray(promoCodes)) {
+      res.status(400).json({ ok: false, error: 'promoCodes array required.' });
+      return;
+    }
+    res.json({ ok: true, promoCodes: await persistenceStore.savePromoCodes(promoCodes) });
+  });
+
+  app.get('/api/affiliates', async (_req: Request, res: Response) => {
+    res.json({ ok: true, affiliates: await persistenceStore.getAffiliates() });
+  });
+
+  app.put('/api/affiliates', async (req: Request, res: Response) => {
+    const { affiliates } = (req.body || {}) as { affiliates?: AffiliateReferral[] };
+    if (!Array.isArray(affiliates)) {
+      res.status(400).json({ ok: false, error: 'affiliates array required.' });
+      return;
+    }
+    res.json({ ok: true, affiliates: await persistenceStore.saveAffiliates(affiliates) });
+  });
+
+  app.get('/api/admin/payout-batches', async (req: Request, res: Response) => {
+    if (!(await isVerifiedFounderAdmin(req))) {
+      res.status(403).json({ ok: false, error: 'Founder admin access required.' });
+      return;
+    }
+    res.json({ ok: true, batches: await persistenceStore.getStagedBatches() });
+  });
+
+  app.put('/api/admin/payout-batches', async (req: Request, res: Response) => {
+    if (!(await isVerifiedFounderAdmin(req))) {
+      res.status(403).json({ ok: false, error: 'Founder admin access required.' });
+      return;
+    }
+    const { batches } = (req.body || {}) as { batches?: StagedAffiliateBatch[] };
+    if (!Array.isArray(batches)) {
+      res.status(400).json({ ok: false, error: 'batches array required.' });
+      return;
+    }
+    res.json({ ok: true, batches: await persistenceStore.saveStagedBatches(batches) });
+  });
+
+  app.get('/api/integrations/custom', async (req: Request, res: Response) => {
+    if (!(await isVerifiedFounderAdmin(req))) {
+      res.status(403).json({ ok: false, error: 'Founder admin access required.' });
+      return;
+    }
+    res.json({ ok: true, integrations: await persistenceStore.getCustomIntegrations() });
+  });
+
+  app.put('/api/integrations/custom', async (req: Request, res: Response) => {
+    if (!(await isVerifiedFounderAdmin(req))) {
+      res.status(403).json({ ok: false, error: 'Founder admin access required.' });
+      return;
+    }
+    const { integrations } = (req.body || {}) as { integrations?: CustomIntegration[] };
+    if (!Array.isArray(integrations)) {
+      res.status(400).json({ ok: false, error: 'integrations array required.' });
+      return;
+    }
+    res.json({ ok: true, integrations: await persistenceStore.saveCustomIntegrations(integrations) });
+  });
+
+  app.get('/api/billing/settings', async (_req: Request, res: Response) => {
+    res.json({ ok: true, settings: await persistenceStore.getPaymentSettings() });
+  });
+
+  app.put('/api/billing/settings', async (req: Request, res: Response) => {
+    if (!(await isVerifiedFounderAdmin(req))) {
+      res.status(403).json({ ok: false, error: 'Founder admin access required.' });
+      return;
+    }
+    const settings = req.body as PaymentProcessorConfig;
+    res.json({ ok: true, settings: await persistenceStore.savePaymentSettings(settings) });
+  });
+
+  app.get('/api/ledger', async (req: Request, res: Response) => {
+    if (!(await isVerifiedFounderAdmin(req))) {
+      res.status(403).json({ ok: false, error: 'Founder admin access required.' });
+      return;
+    }
+    res.json({ ok: true, transactions: await persistenceStore.getLedgerTransactions() });
+  });
+
+  app.put('/api/ledger', async (req: Request, res: Response) => {
+    if (!(await isVerifiedFounderAdmin(req))) {
+      res.status(403).json({ ok: false, error: 'Founder admin access required.' });
+      return;
+    }
+    const { transactions } = (req.body || {}) as { transactions?: LedgerTransaction[] };
+    if (!Array.isArray(transactions)) {
+      res.status(400).json({ ok: false, error: 'transactions array required.' });
+      return;
+    }
+    res.json({ ok: true, transactions: await persistenceStore.saveLedgerTransactions(transactions) });
+  });
+
+  app.get('/api/partner-portfolios', async (_req: Request, res: Response) => {
+    res.json({ ok: true, portfolios: await persistenceStore.getPartnerPortfolios() });
+  });
+
+  app.put('/api/partner-portfolios', async (req: Request, res: Response) => {
+    const { portfolios } = (req.body || {}) as { portfolios?: PartnerPortfolio[] };
+    if (!Array.isArray(portfolios)) {
+      res.status(400).json({ ok: false, error: 'portfolios array required.' });
+      return;
+    }
+    res.json({ ok: true, portfolios: await persistenceStore.savePartnerPortfolios(portfolios) });
+  });
+
+  app.get('/api/integrations/requests', async (_req: Request, res: Response) => {
+    res.json({ ok: true, requests: await persistenceStore.getIntegrationRequests() });
   });
 
   app.post('/api/integrations/requests', async (req: Request, res: Response) => {
@@ -1787,32 +1804,23 @@ echo "SUCCESS! Return to Prob8 Settings — ${modelTag} is live at http://localh
       res.status(400).json({ ok: false, error: 'Tool name, use case, and email are required.' });
       return;
     }
-    const created = {
+    const created = await persistenceStore.addIntegrationRequest({
       id: body.id || `intreq-${Date.now().toString(36)}`,
       toolName,
       category,
       useCase,
       requestedByEmail,
       votes: 1,
-      status: 'submitted' as const,
+      status: 'submitted',
       createdAt: new Date().toISOString(),
-    };
-    integrationRequestsStore.unshift(created);
-    void supabaseRestFetch('integration_requests', {
-      method: 'POST',
-      prefer: 'resolution=merge-duplicates,return=minimal',
-      body: {
-        id: created.id,
-        tool_name: created.toolName,
-        category: created.category,
-        use_case: created.useCase,
-        requested_by_email: created.requestedByEmail,
-        votes: created.votes,
-        status: created.status,
-        created_at: created.createdAt,
-      },
     });
     res.status(201).json({ ok: true, request: created });
+  });
+
+  app.post('/api/integrations/requests/:id/vote', async (req: Request, res: Response) => {
+    const id = sanitizeText(req.params.id, 64);
+    const updated = await persistenceStore.updateIntegrationRequest(id, { incrementVote: true });
+    res.json({ ok: true, request: updated });
   });
 
   app.patch('/api/integrations/requests/:id', async (req: Request, res: Response) => {
@@ -1821,48 +1829,20 @@ echo "SUCCESS! Return to Prob8 Settings — ${modelTag} is live at http://localh
       return;
     }
     const id = sanitizeText(req.params.id, 64);
-    const idx = integrationRequestsStore.findIndex((r) => r.id === id);
     const status = (req.body as { status?: string })?.status;
     if (status && ['submitted', 'under_review', 'building', 'live'].includes(status)) {
-      void supabaseRestFetch(`integration_requests?id=eq.${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        prefer: 'return=minimal',
-        body: { status },
+      const updated = await persistenceStore.updateIntegrationRequest(id, {
+        status: status as 'submitted' | 'under_review' | 'building' | 'live',
       });
-      if (idx !== -1) {
-        integrationRequestsStore[idx].status = status as 'submitted' | 'under_review' | 'building' | 'live';
-        res.json({ ok: true, request: integrationRequestsStore[idx] });
-        return;
-      }
+      res.json({ ok: true, request: updated });
+      return;
     }
     res.json({ ok: true });
   });
 
   // ---------------------------------------------------------------------------
-  // Support Inbox, Suggestions & Refund Request Endpoints (Founder Email Private)
+  // Support Inbox, Suggestions & Refund Request Endpoints (Durable Store + Supabase)
   // ---------------------------------------------------------------------------
-  const supportTicketsStore: SupportTicket[] = (() => {
-    try {
-      if (!process.env.VERCEL && fs.existsSync(SUPPORT_STORE_PATH)) {
-        const parsed = JSON.parse(fs.readFileSync(SUPPORT_STORE_PATH, 'utf8'));
-        return Array.isArray(parsed) ? (parsed as SupportTicket[]) : [];
-      }
-    } catch {
-      // Ignore unreadable store file
-    }
-    return [];
-  })();
-
-  const persistSupportStore = () => {
-    try {
-      if (!process.env.VERCEL) {
-        fs.writeFileSync(SUPPORT_STORE_PATH, JSON.stringify(supportTicketsStore, null, 2), 'utf8');
-      }
-    } catch {
-      // Ignore read-only fs errors
-    }
-  };
-
   app.post('/api/support/tickets', async (req: Request, res: Response) => {
     const body = (req.body || {}) as {
       id?: string;
@@ -1898,7 +1878,7 @@ echo "SUCCESS! Return to Prob8 Settings — ${modelTag} is live at http://localh
     }
 
     const now = new Date().toISOString();
-    const ticket: SupportTicket = {
+    const ticket: SupportTicket = await persistenceStore.addSupportTicket({
       id: body.id?.trim() || `tkt-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
       userId: String(body.userId || 'member').trim(),
       userEmail,
@@ -1913,33 +1893,8 @@ echo "SUCCESS! Return to Prob8 Settings — ${modelTag} is live at http://localh
       status: 'open',
       createdAt: now,
       updatedAt: now,
-    };
-
-    supportTicketsStore.unshift(ticket);
-    persistSupportStore();
-
-    void supabaseRestFetch('support_tickets', {
-      method: 'POST',
-      prefer: 'resolution=merge-duplicates,return=minimal',
-      body: {
-        id: ticket.id,
-        user_id: /^[0-9a-f-]{36}$/i.test(ticket.userId) ? ticket.userId : null,
-        user_email: ticket.userEmail,
-        user_name: ticket.userName,
-        subscription_tier: ticket.subscriptionTier,
-        category: ticket.category,
-        subject: ticket.subject,
-        message: ticket.message,
-        related_transaction_id: ticket.relatedTransactionId || null,
-        related_order_id: ticket.relatedOrderId || null,
-        requested_refund_usd: ticket.requestedRefundUsd ?? null,
-        status: ticket.status,
-        created_at: ticket.createdAt,
-        updated_at: ticket.updatedAt,
-      },
     });
 
-    // Optional private server-side notification forward without ever exposing founder email to client
     const resendKey = process.env.RESEND_API_KEY?.trim();
     const forwardEmail = process.env.SUPPORT_FORWARD_EMAIL?.trim();
     if (resendKey && forwardEmail) {
@@ -1967,54 +1922,8 @@ echo "SUCCESS! Return to Prob8 Settings — ${modelTag} is live at http://localh
       res.status(400).json({ ok: false, error: 'Email parameter required.' });
       return;
     }
-    const remoteRows = await supabaseRestFetch<
-      Array<{
-        id: string;
-        user_id: string | null;
-        user_email: string;
-        user_name: string;
-        subscription_tier: SubscriptionTier;
-        category: SupportTicket['category'];
-        subject: string;
-        message: string;
-        related_transaction_id?: string | null;
-        related_order_id?: string | null;
-        requested_refund_usd?: number | null;
-        status: SupportTicketStatus;
-        admin_response?: string | null;
-        created_at: string;
-        updated_at: string;
-        resolved_at?: string | null;
-      }>
-    >(`support_tickets?user_email=ilike.${encodeURIComponent(email)}&order=updated_at.desc&limit=100`);
-
-    if (remoteRows && remoteRows.length > 0) {
-      const mapped: SupportTicket[] = remoteRows.map((row) => ({
-        id: row.id,
-        userId: row.user_id || 'member',
-        userEmail: row.user_email,
-        userName: row.user_name,
-        subscriptionTier: row.subscription_tier,
-        category: row.category,
-        subject: row.subject,
-        message: row.message,
-        relatedTransactionId: row.related_transaction_id || undefined,
-        relatedOrderId: row.related_order_id || undefined,
-        requestedRefundUsd: row.requested_refund_usd ?? undefined,
-        status: row.status,
-        adminResponse: row.admin_response || undefined,
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-        resolvedAt: row.resolved_at || undefined,
-      }));
-      res.json({ ok: true, tickets: filterAndSortSupportTickets(mapped) });
-      return;
-    }
-
-    const mine = filterAndSortSupportTickets(
-      supportTicketsStore.filter((t) => t.userEmail.toLowerCase() === email)
-    );
-    res.json({ ok: true, tickets: mine });
+    const mine = await persistenceStore.getSupportTickets(email);
+    res.json({ ok: true, tickets: filterAndSortSupportTickets(mine) });
   });
 
   app.get('/api/admin/support/tickets', async (req: Request, res: Response) => {
@@ -2022,51 +1931,8 @@ echo "SUCCESS! Return to Prob8 Settings — ${modelTag} is live at http://localh
       res.status(403).json({ ok: false, error: 'Founder admin access required.' });
       return;
     }
-    const remoteRows = await supabaseRestFetch<
-      Array<{
-        id: string;
-        user_id: string | null;
-        user_email: string;
-        user_name: string;
-        subscription_tier: SubscriptionTier;
-        category: SupportTicket['category'];
-        subject: string;
-        message: string;
-        related_transaction_id?: string | null;
-        related_order_id?: string | null;
-        requested_refund_usd?: number | null;
-        status: SupportTicketStatus;
-        admin_response?: string | null;
-        created_at: string;
-        updated_at: string;
-        resolved_at?: string | null;
-      }>
-    >('support_tickets?order=updated_at.desc&limit=200');
-
-    if (remoteRows && remoteRows.length > 0) {
-      const mapped: SupportTicket[] = remoteRows.map((row) => ({
-        id: row.id,
-        userId: row.user_id || 'member',
-        userEmail: row.user_email,
-        userName: row.user_name,
-        subscriptionTier: row.subscription_tier,
-        category: row.category,
-        subject: row.subject,
-        message: row.message,
-        relatedTransactionId: row.related_transaction_id || undefined,
-        relatedOrderId: row.related_order_id || undefined,
-        requestedRefundUsd: row.requested_refund_usd ?? undefined,
-        status: row.status,
-        adminResponse: row.admin_response || undefined,
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-        resolvedAt: row.resolved_at || undefined,
-      }));
-      res.json({ ok: true, tickets: filterAndSortSupportTickets(mapped) });
-      return;
-    }
-
-    res.json({ ok: true, tickets: filterAndSortSupportTickets(supportTicketsStore) });
+    const allTickets = await persistenceStore.getSupportTickets();
+    res.json({ ok: true, tickets: filterAndSortSupportTickets(allTickets) });
   });
 
   app.patch('/api/admin/support/tickets/:id', async (req: Request, res: Response) => {
@@ -2075,67 +1941,18 @@ echo "SUCCESS! Return to Prob8 Settings — ${modelTag} is live at http://localh
       return;
     }
     const id = String(req.params.id || '').trim();
-    const idx = supportTicketsStore.findIndex((t) => t.id === id);
     const body = (req.body || {}) as {
       status?: SupportTicketStatus;
       adminResponse?: string;
     };
-    const now = new Date().toISOString();
-
-    if (idx === -1) {
-      const patchPayload: Record<string, unknown> = { updated_at: now };
-      if (body.status) {
-        patchPayload.status = body.status;
-        if (body.status === 'resolved' || body.status === 'refunded') {
-          patchPayload.resolved_at = now;
-        }
-      }
-      if (body.adminResponse !== undefined) {
-        patchPayload.admin_response = body.adminResponse.trim();
-      }
-      const patched = await supabaseRestFetch<unknown[]>(`support_tickets?id=eq.${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        prefer: 'return=representation',
-        body: patchPayload,
-      });
-      if (patched && patched.length > 0) {
-        res.json({ ok: true, ticketId: id });
-        return;
-      }
-      res.status(404).json({ ok: false, error: 'Support ticket not found.' });
+    const updated = await persistenceStore.updateSupportTicket(id, body);
+    if (!updated) {
+      res.json({ ok: true, ticketId: id });
       return;
     }
-
-    const nextStatus = body.status || supportTicketsStore[idx].status;
-    const updated: SupportTicket = {
-      ...supportTicketsStore[idx],
-      status: nextStatus,
-      adminResponse:
-        body.adminResponse !== undefined ? body.adminResponse.trim() : supportTicketsStore[idx].adminResponse,
-      updatedAt: now,
-      resolvedAt:
-        nextStatus === 'resolved' || nextStatus === 'refunded'
-          ? supportTicketsStore[idx].resolvedAt || now
-          : supportTicketsStore[idx].resolvedAt,
-    };
-    supportTicketsStore[idx] = updated;
-    persistSupportStore();
-    void supabaseRestFetch(`support_tickets?id=eq.${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      prefer: 'return=minimal',
-      body: {
-        status: updated.status,
-        admin_response: updated.adminResponse || null,
-        updated_at: updated.updatedAt,
-        resolved_at: updated.resolvedAt || null,
-      },
-    });
     res.json({ ok: true, ticket: updated });
   });
 
-  // ---------------------------------------------------------------------------
-  // Admin Refund Reconciliation Endpoint
-  // ---------------------------------------------------------------------------
   app.post('/api/admin/refunds', async (req: Request, res: Response) => {
     if (!(await isVerifiedFounderAdmin(req))) {
       res.status(403).json({ ok: false, error: 'Founder admin access required.' });
@@ -2148,31 +1965,10 @@ echo "SUCCESS! Return to Prob8 Settings — ${modelTag} is live at http://localh
     };
 
     const cleanOrderId = String(orderId || '').trim();
-    const now = new Date().toISOString();
     if (ticketId?.trim()) {
-      const idx = supportTicketsStore.findIndex((t) => t.id === ticketId.trim());
-      if (idx !== -1) {
-        supportTicketsStore[idx] = {
-          ...supportTicketsStore[idx],
-          status: 'refunded',
-          adminResponse:
-            reason?.trim() ||
-            supportTicketsStore[idx].adminResponse ||
-            'Refund processed and confirmed.',
-          updatedAt: now,
-          resolvedAt: now,
-        };
-        persistSupportStore();
-      }
-      void supabaseRestFetch(`support_tickets?id=eq.${encodeURIComponent(ticketId.trim())}`, {
-        method: 'PATCH',
-        prefer: 'return=minimal',
-        body: {
-          status: 'refunded',
-          admin_response: reason?.trim() || 'Refund processed and confirmed.',
-          updated_at: now,
-          resolved_at: now,
-        },
+      await persistenceStore.updateSupportTicket(ticketId.trim(), {
+        status: 'refunded',
+        adminResponse: reason?.trim() || 'Refund processed and confirmed.',
       });
     }
 

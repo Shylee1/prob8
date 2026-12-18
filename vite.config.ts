@@ -42,7 +42,7 @@ export default defineConfig(() => {
           id: '/',
           name: 'Prob8',
           short_name: 'Prob8',
-          description: 'Prob8 — Nationwide Probate Real Estate, Live Auctions, Prob8 Multi-Strategy Underwriting, and Relational CRM',
+          description: 'Prob8 — Nationwide Probate Real Estate, Courthouse Intelligence, Multi-Strategy Underwriting, and Relational CRM',
           theme_color: '#08101C',
           background_color: '#050911',
           display: 'standalone',
@@ -103,6 +103,20 @@ export default defineConfig(() => {
       sourcemap: false,
       minify: 'esbuild' as const,
       cssMinify: true,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            'vendor-react': ['react', 'react-dom'],
+            'vendor-motion': ['motion'],
+            'vendor-map': ['leaflet'],
+            'vendor-three': ['three'],
+          },
+        },
+      },
+    },
+    esbuild: {
+      drop: process.env.NODE_ENV === 'production' ? ['debugger'] : [],
+      legalComments: 'none' as const,
     },
     resolve: {
       alias: {

@@ -116,7 +116,7 @@ export async function hydrateWorkspaceFromSupabase(
                 zip: String(propRow.zip || ''),
                 lat: Number(propRow.lat || 0),
                 lng: Number(propRow.lng || 0),
-                status: (propRow.status as 'active' | 'auction' | 'purged_sold' | 'no_longer_available') || 'active',
+                status: (propRow.status as 'active' | 'purged_sold' | 'no_longer_available' | 'reentered_probate') || 'active',
                 propertyType: (propRow.property_type as WorkspaceSnapshot['pipelineDeals'][number]['property']['propertyType']) || 'Single-Family',
                 beds: Number(propRow.beds || 3),
                 baths: Number(propRow.baths || 2),

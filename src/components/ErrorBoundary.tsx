@@ -12,6 +12,21 @@ interface ErrorBoundaryState {
   errorMessage: string;
 }
 
+export function reportClientErrorTelemetry(errorMessage: string, stackTrace?: string, route?: string) {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+  void fetch('/api/telemetry/errors', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      source: 'client',
+      severity: 'error',
+      route: route || window.location.pathname || '/',
+      errorMessage: String(errorMessage || 'Unknown client exception').slice(0, 500),
+      stackTrace: stackTrace ? String(stackTrace).slice(0, 2000) : undefined,
+    }),
+  }).catch(() => null);
+}
+
 export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
@@ -25,8 +40,8 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     };
   }
 
-  componentDidCatch(error: Error) {
-    console.error('Prob8 ErrorBoundary caught:', error);
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    reportClientErrorTelemetry(error?.message || 'React ErrorBoundary Exception', `${error?.stack || ''}\n${info.componentStack || ''}`);
   }
 
   render() {
@@ -35,7 +50,10 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         return <>{this.props.fallback}</>;
       }
       return (
-        <div className="mx-auto max-w-xl my-12 rounded-2xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-[#08101C] p-6 text-center space-y-4">
+        <div
+          role="alert"
+          className="mx-auto max-w-xl my-12 rounded-2xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-[#08101C] p-6 text-center space-y-4"
+        >
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
             <AlertTriangle className="h-5 w-5" />
           </div>
@@ -50,7 +68,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           <button
             type="button"
             onClick={() => this.setState({ hasError: false, errorMessage: '' })}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0B6B56] px-4 text-xs font-semibold text-white hover:bg-[#085443]"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0B6B56] px-4 text-xs font-semibold text-white hover:bg-[#085443]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Reload View

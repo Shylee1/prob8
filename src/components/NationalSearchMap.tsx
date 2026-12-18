@@ -113,7 +113,7 @@ export const NationalSearchMap: React.FC<NationalSearchMapProps> = ({
         const isSelected = selectedProperty?.id === prop.id || hoveredProp?.id === prop.id;
         const pinColor = isSelected
           ? '#35A98A'
-          : prop.status === 'auction'
+          : prop.status === 'reentered_probate'
             ? '#D97706'
             : isSaved
               ? '#0B6B56'

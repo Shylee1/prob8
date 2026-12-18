@@ -452,7 +452,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         pushToken: `web-push-${Date.now().toString(36)}`,
         notificationPreferences: { ...notifPrefs, pushEnabled: true },
       });
-      setPushStatus('Push alerts enabled automatically for Buy-Boxes, Auctions & Skip Traces.');
+      setPushStatus('Push alerts enabled automatically for Buy-Boxes, Docket Updates & Skip Traces.');
     } finally {
       setIsTogglingPush(false);
     }
@@ -915,10 +915,10 @@ Quick Install Options:
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {profile?.subscriptionTier === 'vip_lifetime'
-                ? 'Permanent Prob8 Lifetime unlocked ($0 recurring forever). Full 50-state + DC dossiers, Built-In Skip Trace, Prob8 Underwriter & Live Auctions.'
+                ? 'Permanent Prob8 Lifetime unlocked ($0 recurring forever). Full 50-state + DC dossiers, Built-In Skip Trace, Prob8 Underwriter & Automated Docket Sync.'
                 : formattedTrialEnd
                   ? `7-Day Free Trial active through ${formattedTrialEnd}. Converts to $79/mo thereafter.`
-                  : 'Pro unlocks 100% of all 3,143 US counties, Built-In Zero-Key Skip Trace, Live Auctions, Prob8 Underwriting & localized contracts.'}
+                  : 'Pro unlocks 100% of all 3,143 US counties, Built-In Zero-Key Skip Trace, Automated Docket Sync, Prob8 Underwriting & localized contracts.'}
             </p>
           </div>
 
@@ -1053,7 +1053,7 @@ Quick Install Options:
                 Instant Push Notifications
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Zero setup required. Receive Buy-Box filings &amp; Auction alerts across desktop, iOS &amp; Android.
+                Zero setup required. Receive Buy-Box filings &amp; probate docket alerts across desktop, iOS &amp; Android.
               </p>
             </div>
             <button
@@ -1115,7 +1115,7 @@ Quick Install Options:
             Comprehensive Notification &amp; Alert Toggles
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Control delivery channels, filing alerts, live auction timers, pipeline follow-ups, TCPA quiet hours, and system updates across desktop &amp; mobile.
+            Control delivery channels, filing alerts, docket changes, pipeline follow-ups, TCPA quiet hours, and system updates across desktop &amp; mobile.
           </p>
         </div>
 
@@ -1146,11 +1146,6 @@ Quick Install Options:
                 key: 'purgedSoldAlerts',
                 label: 'Sold / Closed Parcel Purge Summary',
                 desc: 'Notify when stale or closed listings are archived from Buy-Boxes.',
-              },
-              {
-                key: 'auctionOverbidCountdown',
-                label: 'Auction Overbid & Countdown Alerts',
-                desc: 'Real-time outbid & statutory upset-bid deadline countdown notices.',
               },
               {
                 key: 'priceDropAndMao',
