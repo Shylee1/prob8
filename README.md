@@ -1,6 +1,6 @@
 # Prob8 — National Probate Real Estate Search, Live Auctions, Underwriting & Relational CRM
 
-Prob8 is an enterprise SaaS platform covering all **50 US States + Washington, D.C.** (`3,143 counties`) with live probate search, interactive Google Maps & Street View inspection, multi-strategy real estate underwriting, built-in zero-key skip tracing, relational People CRM, Portfolio & Field Route tracking, a 5-page Founder Admin Command Center, and a standalone Affiliate Partner portal.
+Prob8 is an enterprise SaaS platform covering all **50 US States + Washington, D.C.** (`3,143 counties`) with live probate search, interactive OpenStreetMap & Esri 19x Satellite inspection (zero API keys required), multi-strategy real estate underwriting, built-in zero-key skip tracing, relational People CRM, Portfolio & Field Route tracking, a Founder Admin Command Center, and a standalone Affiliate Partner portal.
 
 ## Subscription Tiers
 - **Free Tier ($0/mo):** Nationwide search across all 50 states + DC, up to 5 unlocked dossiers per county (10 nationwide).
@@ -13,7 +13,7 @@ Prob8 is an enterprise SaaS platform covering all **50 US States + Washington, D
 - **Local & Free AI:** Built-In templates, Managed Gemini Free Tier, Browser WebLLM, and 1-Click Hardware-Matched Local Ollama setup.
 
 ## Payment Processors (Merchant-of-Record & Direct Gateways)
-Supports Merchant-of-Record (**Lemon Squeezy**, **Paddle**) and Direct Merchant Processors (**Square**, **Authorize.Net**, **PayPal Commerce**), configurable in **Admin -> Financial & Accounting**.
+Supports Merchant-of-Record (**Paddle**) and Direct Merchant Processors (**Square**, **Authorize.Net**, **PayPal Commerce**), configurable in **Admin -> Financial & Accounting**.
 
 ## Affiliate Program
 - **Commission Plan:** 30% recurring monthly (`$23.70/mo`) on Prob8 Pro + `$150` flat on Prob8 Lifetime.
@@ -23,7 +23,7 @@ Supports Merchant-of-Record (**Lemon Squeezy**, **Paddle**) and Direct Merchant 
 1. Link Supabase inside Vercel Integrations to auto-populate `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
 2. Run `/supabase/migrations/001_initial_schema.sql` and `/supabase/migrations/002_enterprise_scale_affiliates_payments.sql`.
 3. Enable **Supavisor Transaction Pooling** (port `6543` with `?pgbouncer=true`) for serverless concurrency.
-4. Set `VITE_GOOGLE_MAPS_API_KEY` (and optional `GEMINI_API_KEY`) in Vercel Environment Variables.
+4. Optionally set `GEMINI_API_KEY` and `PROBATE_DATA_API_URL` / `PROBATE_DATA_API_KEY` in Vercel Environment Variables (Mapping, Web Push VAPID, and Skip Tracing work out of the box with zero external API keys).
 
 ## Android APK & Google Play Publishing
 - App ID: `com.prob8.app` (`capacitor.config.ts`).

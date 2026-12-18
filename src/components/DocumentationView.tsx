@@ -55,7 +55,7 @@ const DOC_SECTIONS: DocSection[] = [
     id: 'media-lightbox',
     category: 'User Manual',
     title: 'Smart Property Media Carousel, Fullscreen Lightbox & Satellite',
-    body: 'Prob8 resolves property photos using Zillow first (>3 photos), falling back to Redfin (>3 photos), or geocoded Google Street View + 19x Satellite parcel view when fewer than 4 photos exist.',
+    body: 'Prob8 resolves property photos using Zillow first (>3 photos), falling back to Redfin (>3 photos), or OpenStreetMap Street & 19x Esri Satellite parcel imagery when fewer than 4 photos exist.',
     steps: [
       'Click any thumbnail in the horizontal carousel directly below the enlarged dossier photo to jump to any frame.',
       'Tap Expand or the hero image to launch Fullscreen Lightbox mode (keyboard arrows, mouse buttons, or touch swipe on mobile).',
@@ -138,8 +138,8 @@ const DOC_SECTIONS: DocSection[] = [
     body: 'Earn 30% recurring monthly ($23.70/mo) on Prob8 Pro ($79/mo) plus $150 flat on every $699 Prob8 Lifetime license, with 60-day attribution and $50 minimum monthly PayPal/ACH payouts.',
     steps: [
       'Register inside Become an Affiliate with your state of residence, payout method (PayPal/ACH), W-9/W-8BEN classification, FTC 16 CFR Part 255 certification, and electronic signature.',
-      'Web Push VAPID keys auto-generate silently on boot and Built-In Skip Tracing pulls County Assessor, Voter Registry & Open OSINT records with zero third-party API keys.',
-      'Payments route through Merchant-of-Record (Lemon Squeezy, Paddle) or Direct Merchant Processors (Square, Authorize.Net, PayPal Commerce) configurable inside Admin -> Financial & Accounting.',
+      'Browser push alerts manage their own server keys automatically, while built-in County CSV import and County Sheriff/Probate Portal directories work out of the box with zero third-party API keys.',
+      'Payments route through Merchant-of-Record (Paddle) or Direct Merchant Processors (Square, Authorize.Net, PayPal Commerce) configurable inside Admin -> Financial & Accounting.',
       'Google Play Publishing Checklist: Build Capacitor bundle (com.prob8.app) via npm run build:android -> update /.well-known/assetlinks.json with Play App Signing SHA-256 -> sign .aab -> submit to Google Play Console Production track.',
     ],
   },
@@ -179,17 +179,17 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({ onOpenSupp
   const getIcon = (cat: DocCategory) => {
     switch (cat) {
       case 'Prob8 Underwriting':
-        return <Calculator className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />;
+        return <Calculator className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />;
       case 'AI & 1-Click Ollama':
-        return <Cpu className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />;
+        return <Cpu className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />;
       case 'State & Federal Regulations':
         return <Scale className="h-4 w-4 text-amber-600 dark:text-amber-400" />;
       case 'Privacy & Disclosures':
-        return <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />;
+        return <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-[#8DF4D6]" />;
       case 'Affiliate & Admin Deployment':
-        return <Link2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />;
+        return <Link2 className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />;
       default:
-        return <BookOpen className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />;
+        return <BookOpen className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />;
     }
   };
 
@@ -198,7 +198,7 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({ onOpenSupp
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <BookOpen className="h-6 w-6 text-[#0F766E] dark:text-emerald-400" />
+            <BookOpen className="h-6 w-6 text-[#0B6B56] dark:text-[#8DF4D6]" />
             Prob8 Complete Platform Manual &amp; Regulatory Guide
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -215,14 +215,14 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({ onOpenSupp
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search guides, laws, formulas..."
-              className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] pl-9 pr-3 text-sm text-slate-900 dark:text-white"
+              className="w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] pl-9 pr-3 text-sm text-slate-900 dark:text-white"
             />
           </div>
           {onOpenSupport && (
             <button
               type="button"
               onClick={onOpenSupport}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F766E] px-4 text-xs font-semibold text-white hover:bg-[#0D625B] whitespace-nowrap"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0B6B56] px-4 text-xs font-semibold text-white hover:bg-[#085443] whitespace-nowrap"
             >
               <MessageSquare className="h-3.5 w-3.5" />
               Contact, Suggestions &amp; Refunds
@@ -239,8 +239,8 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({ onOpenSupp
             onClick={() => setSelectedCategory(cat)}
             className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
               selectedCategory === cat
-                ? 'bg-slate-900 dark:bg-emerald-600 text-white'
-                : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                ? 'bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] text-white'
+                : 'border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
             {cat}
@@ -252,7 +252,7 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({ onOpenSupp
         {filtered.map((sec) => (
           <article
             key={sec.id}
-            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-3"
+            className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -267,7 +267,7 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({ onOpenSupp
             <ul className="space-y-2 border-t border-slate-100 dark:border-slate-800 pt-3 text-xs text-slate-700 dark:text-slate-300">
               {sec.steps.map((step, idx) => (
                 <li key={idx} className="flex items-start gap-2">
-                  <span className="font-mono text-[11px] font-bold text-[#0F766E] dark:text-emerald-400">
+                  <span className="font-mono text-[11px] font-bold text-[#0B6B56] dark:text-[#8DF4D6]">
                     {idx + 1}.
                   </span>
                   <span>{step}</span>
@@ -278,7 +278,7 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({ onOpenSupp
         ))}
       </div>
 
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-900 dark:bg-[#111827] p-6 text-white flex flex-wrap items-center justify-between gap-4">
+      <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-900 dark:bg-[#08101C] p-6 text-white flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-start gap-3">
           <Smartphone className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
           <div>

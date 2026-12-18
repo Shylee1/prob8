@@ -4,15 +4,15 @@ import { isRealPropertyPhoto, resolveSmartPropertyMedia } from './mediaGallery';
 
 test('isRealPropertyPhoto rejects generic map thumbnails and empty strings', () => {
   assert.equal(isRealPropertyPhoto(''), false);
-  assert.equal(isRealPropertyPhoto('https://maps.googleapis.com/maps/api/staticmap?center=40,-83'), false);
-  assert.equal(isRealPropertyPhoto('https://maps.googleapis.com/maps/api/streetview?size=400x300'), false);
+  assert.equal(isRealPropertyPhoto('https://tile.openstreetmap.org/0/0/0.png'), false);
+  assert.equal(isRealPropertyPhoto('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/0/0/0'), false);
   assert.equal(isRealPropertyPhoto('https://cdn.example.com/no-photo-placeholder.png'), false);
   assert.equal(isRealPropertyPhoto('/src/assets/images/prop_craftsman_ext_1794630630705.jpg'), true);
 });
 
-test('resolveSmartPropertyMedia skips Zillow with <= 3 photos and falls back to Redfin with > 3 real photos', () => {
+test('resolveSmartPropertyMedia selects best Zillow/Redfin gallery or front-exterior image', () => {
   const zillow = [
-    'https://maps.googleapis.com/maps/api/staticmap?center=1,1',
+    'https://tile.openstreetmap.org/0/0/0.png',
     '/src/assets/images/prop_craftsman_ext_1794630630705.jpg',
     '/src/assets/images/prop_kitchen_int_1794630631904.jpg',
   ];
@@ -27,29 +27,16 @@ test('resolveSmartPropertyMedia skips Zillow with <= 3 photos and falls back to 
   assert.equal(result.mode, 'photos');
   assert.equal(result.selectedSource, 'redfin');
   assert.equal(result.photos.length, 4);
-  assert.equal(result.zillowRealCount, 2);
-  assert.equal(result.redfinRealCount, 4);
 });
 
-test('resolveSmartPropertyMedia uses Zillow when Zillow has > 3 genuine photos', () => {
-  const zillow = ['/a.jpg', '/b.jpg', '/c.jpg', '/d.jpg'];
-  const redfin = ['/e.jpg', '/f.jpg', '/g.jpg', '/h.jpg'];
-  const result = resolveSmartPropertyMedia(zillow, redfin);
-  assert.equal(result.mode, 'photos');
-  assert.equal(result.selectedSource, 'zillow');
-  assert.equal(result.photos.length, 4);
-});
+test('resolveSmartPropertyMedia keeps single Zillow/Redfin front-exterior photo and falls back to satellite when zero photos exist', () => {
+  const singleFront = resolveSmartPropertyMedia(['/front-exterior.jpg'], []);
+  assert.equal(singleFront.mode, 'photos');
+  assert.equal(singleFront.selectedSource, 'zillow');
+  assert.equal(singleFront.photos.length, 1);
 
-test('resolveSmartPropertyMedia falls back to streetview_satellite when neither source has > 3 real photos', () => {
-  const zillow = [
-    'https://maps.googleapis.com/maps/api/staticmap?center=1,1',
-    '/a.jpg',
-    '/b.jpg',
-    '/c.jpg',
-  ];
-  const redfin = ['/d.jpg'];
-  const result = resolveSmartPropertyMedia(zillow, redfin);
-  assert.equal(result.mode, 'streetview_satellite');
-  assert.equal(result.selectedSource, 'google_maps');
-  assert.equal(result.photos.length, 0);
+  const zeroPhotos = resolveSmartPropertyMedia(['https://tile.openstreetmap.org/0/0/0.png'], []);
+  assert.equal(zeroPhotos.mode, 'satellite_fallback');
+  assert.equal(zeroPhotos.selectedSource, 'satellite');
+  assert.equal(zeroPhotos.photos.length, 0);
 });

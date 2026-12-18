@@ -35,7 +35,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         return <>{this.props.fallback}</>;
       }
       return (
-        <div className="mx-auto max-w-xl my-12 rounded-2xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-[#111827] p-6 text-center space-y-4">
+        <div className="mx-auto max-w-xl my-12 rounded-2xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-[#08101C] p-6 text-center space-y-4">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
             <AlertTriangle className="h-5 w-5" />
           </div>
@@ -50,7 +50,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           <button
             type="button"
             onClick={() => this.setState({ hasError: false, errorMessage: '' })}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0F766E] px-4 text-xs font-semibold text-white hover:bg-[#0D625B]"
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0B6B56] px-4 text-xs font-semibold text-white hover:bg-[#085443]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Reload View

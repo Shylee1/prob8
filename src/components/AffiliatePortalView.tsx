@@ -155,7 +155,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Award className="h-6 w-6 text-[#0F766E] dark:text-emerald-400" />
+            <Award className="h-6 w-6 text-[#0B6B56] dark:text-[#8DF4D6]" />
             Prob8 Partner &amp; Affiliate Program
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -168,7 +168,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] px-4 text-xs font-semibold text-slate-800 dark:text-white"
+            className="h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] px-4 text-xs font-semibold text-slate-800 dark:text-white"
           >
             Back
           </button>
@@ -177,12 +177,12 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
 
       {/* Pay Plan Summary Banner */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-emerald-500/25 bg-white dark:bg-[#111827] p-4 space-y-1">
+        <div className="rounded-2xl border border-emerald-500/25 bg-white dark:bg-[#08101C] p-4 space-y-1">
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <TrendingUp className="h-3.5 w-3.5 text-[#0F766E] dark:text-emerald-400" />
+            <TrendingUp className="h-3.5 w-3.5 text-[#0B6B56] dark:text-[#8DF4D6]" />
             Prob8 Pro ($79/mo)
           </p>
-          <p className="font-mono text-2xl font-bold text-[#0F766E] dark:text-emerald-400">
+          <p className="font-mono text-2xl font-bold text-[#0B6B56] dark:text-[#8DF4D6]">
             30% Recurring
           </p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -190,12 +190,12 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-indigo-500/25 bg-white dark:bg-[#111827] p-4 space-y-1">
+        <div className="rounded-2xl border border-[#0B6B56]/25 dark:border-[#4ECBA8]/25 bg-white dark:bg-[#08101C] p-4 space-y-1">
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <DollarSign className="h-3.5 w-3.5 text-indigo-500" />
+            <DollarSign className="h-3.5 w-3.5 text-[#0B6B56] dark:text-[#8DF4D6]" />
             Prob8 Lifetime ($699)
           </p>
-          <p className="font-mono text-2xl font-bold text-indigo-600 dark:text-indigo-400">
+          <p className="font-mono text-2xl font-bold text-[#0B6B56] dark:text-[#8DF4D6]">
             ${AFFILIATE_LIFETIME_FLAT_USD} Flat
           </p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -203,7 +203,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-1">
+        <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-4 space-y-1">
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Attribution Window</p>
           <p className="font-mono text-2xl font-bold text-slate-900 dark:text-white">
             {AFFILIATE_COOKIE_DAYS} Days
@@ -213,7 +213,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-1">
+        <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-4 space-y-1">
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Monthly Payouts</p>
           <p className="font-mono text-2xl font-bold text-slate-900 dark:text-white">
             ${AFFILIATE_MIN_PAYOUT_USD} Min
@@ -225,10 +225,10 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
       </section>
 
       {activePartner ? (
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-5">
+        <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-emerald-600 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-emerald-600 dark:text-[#8DF4D6]">
                 <CheckCircle2 className="h-4 w-4" />
                 Active Affiliate Partner · {activePartner.stateOfResidence} Jurisdiction
               </span>
@@ -238,7 +238,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <code className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090D16] px-3 py-2 font-mono text-xs text-slate-800 dark:text-slate-200">
+              <code className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50 dark:bg-[#050911] px-3 py-2 font-mono text-xs text-slate-800 dark:text-slate-200">
                 https://prob8.app/?ref={activePartner.referralCode}
               </code>
               <button
@@ -250,7 +250,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
                   setCopiedLink(true);
                   setTimeout(() => setCopiedLink(false), 2500);
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0F766E] px-3.5 text-xs font-semibold text-white"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B6B56] px-3.5 text-xs font-semibold text-white"
               >
                 {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedLink ? 'Copied Link' : 'Copy Referral Link'}
@@ -259,31 +259,31 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
+            <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-3.5">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Link Clicks</p>
               <p className="font-mono text-xl font-bold text-slate-900 dark:text-white tabular-nums">
                 {activePartner.clicks}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
+            <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-3.5">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Signups</p>
               <p className="font-mono text-xl font-bold text-slate-900 dark:text-white tabular-nums">
                 {activePartner.signups}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
+            <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-3.5">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Pro / Lifetime Sales</p>
-              <p className="font-mono text-xl font-bold text-[#0F766E] dark:text-emerald-400 tabular-nums">
+              <p className="font-mono text-xl font-bold text-[#0B6B56] dark:text-[#8DF4D6] tabular-nums">
                 {activePartner.activeProConversions} / {activePartner.lifetimeConversions}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
+            <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-3.5">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Commissions Owed</p>
-              <p className="font-mono text-xl font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
+              <p className="font-mono text-xl font-bold text-[#0B6B56] dark:text-[#8DF4D6] tabular-nums">
                 {formatCurrency(activePartner.commissionsOwedUsd)}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
+            <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-3.5">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Total Paid Out</p>
               <p className="font-mono text-xl font-bold text-slate-900 dark:text-white tabular-nums">
                 {formatCurrency(activePartner.totalPaidUsd)}
@@ -292,7 +292,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+            <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-4 space-y-2">
               <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                 Tax &amp; Compliance Record
               </h3>
@@ -321,7 +321,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+            <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-4 space-y-2">
               <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                 Payout History ({activePartner.payoutHistory.length})
               </h3>
@@ -336,7 +336,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
                       <span>
                         {formatDateShort(p.paidAt)} · {p.method} ({p.referenceNote})
                       </span>
-                      <span className="font-mono font-bold text-[#0F766E] dark:text-emerald-400">
+                      <span className="font-mono font-bold text-[#0B6B56] dark:text-[#8DF4D6]">
                         {formatCurrency(p.amountUsd)}
                       </span>
                     </li>
@@ -349,11 +349,11 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
       ) : (
         <form
           onSubmit={handleSubmit}
-          className="grid grid-cols-1 lg:grid-cols-12 gap-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-6 rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6"
         >
           <div className="lg:col-span-6 space-y-4">
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Link2 className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+              <Link2 className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
               Affiliate Registration &amp; Payout Setup
             </h2>
 
@@ -375,7 +375,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
                   value={partnerName}
                   onChange={(e) => setPartnerName(e.target.value)}
                   placeholder="Jordan Rivera / Capital Media LLC"
-                  className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3"
+                  className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3"
                 />
               </div>
 
@@ -390,7 +390,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
                   value={partnerEmail}
                   onChange={(e) => setPartnerEmail(e.target.value)}
                   placeholder="partner@domain.com"
-                  className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono"
+                  className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono"
                 />
               </div>
 
@@ -402,7 +402,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
                   id="aff-reg-state"
                   value={stateOfResidence}
                   onChange={(e) => setStateOfResidence(e.target.value)}
-                  className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-semibold"
+                  className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-semibold"
                 >
                   {US_JURISDICTIONS.map((st) => (
                     <option key={st} value={st}>
@@ -422,7 +422,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
                   required
                   value={referralCode}
                   onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
-                  className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono uppercase"
+                  className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono uppercase"
                 />
               </div>
 
@@ -434,7 +434,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
                   id="aff-payout-method"
                   value={payoutMethod}
                   onChange={(e) => setPayoutMethod(e.target.value as 'PayPal' | 'ACH Bank Transfer')}
-                  className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-semibold"
+                  className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-semibold"
                 >
                   <option value="PayPal">PayPal</option>
                   <option value="ACH Bank Transfer">ACH Bank Transfer</option>
@@ -452,7 +452,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
                   value={payoutDestination}
                   onChange={(e) => setPayoutDestination(e.target.value)}
                   placeholder={payoutMethod === 'PayPal' ? 'payout@domain.com' : 'Bank · Last 4 digits'}
-                  className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3"
+                  className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3"
                 />
               </div>
 
@@ -464,7 +464,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
                   id="aff-tax-form"
                   value={taxFormType}
                   onChange={(e) => setTaxFormType(e.target.value as 'W-9' | 'W-8BEN')}
-                  className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-semibold"
+                  className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-semibold"
                 >
                   <option value="W-9">IRS Form W-9 (US Resident / US LLC)</option>
                   <option value="W-8BEN">IRS Form W-8BEN (Non-US Foreign Partner)</option>
@@ -478,7 +478,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
                   type="checkbox"
                   checked={signedStateAgreement}
                   onChange={(e) => setSignedStateAgreement(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#0F766E]"
+                  className="mt-0.5 h-4 w-4 accent-[#0B6B56]"
                 />
                 <span className="text-slate-700 dark:text-slate-300">
                   I agree to the{' '}
@@ -491,7 +491,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
                   type="checkbox"
                   checked={signedFtcDisclosure}
                   onChange={(e) => setSignedFtcDisclosure(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#0F766E]"
+                  className="mt-0.5 h-4 w-4 accent-[#0B6B56]"
                 />
                 <span className="text-slate-700 dark:text-slate-300">
                   I certify compliance with <strong>FTC 16 CFR Part 255 Endorsement Guides</strong> and CAN-SPAM disclosure rules on all promotional links.
@@ -503,7 +503,7 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
                   type="checkbox"
                   checked={signedTaxForm}
                   onChange={(e) => setSignedTaxForm(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#0F766E]"
+                  className="mt-0.5 h-4 w-4 accent-[#0B6B56]"
                 />
                 <span className="text-slate-700 dark:text-slate-300">
                   I certify under penalty of perjury that my selected <strong>{taxFormType}</strong> taxpayer classification is accurate for 1099/payout reporting.
@@ -522,13 +522,13 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
                 value={signedFullName}
                 onChange={(e) => setSignedFullName(e.target.value)}
                 placeholder="Type Full Legal Name to Sign"
-                className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-serif italic text-sm"
+                className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-serif italic text-sm"
               />
             </div>
 
             <button
               type="submit"
-              className="w-full h-11 rounded-xl bg-[#0F766E] text-sm font-semibold text-white hover:bg-[#0D625B] inline-flex items-center justify-center gap-2"
+              className="w-full h-11 rounded-xl bg-[#0B6B56] text-sm font-semibold text-white hover:bg-[#085443] inline-flex items-center justify-center gap-2"
             >
               <FileSignature className="h-4 w-4" />
               Sign Agreement &amp; Activate Affiliate Link
@@ -538,10 +538,10 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
           <div className="lg:col-span-6 flex flex-col justify-between space-y-3">
             <div className="space-y-2">
               <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-indigo-500" />
+                <ShieldCheck className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
                 Live {stateOfResidence}-Localized Partner Agreement
               </h3>
-              <pre className="h-[420px] overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090D16] p-4 font-mono text-[11px] leading-relaxed text-slate-700 dark:text-slate-300">
+              <pre className="h-[420px] overflow-y-auto whitespace-pre-wrap rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50 dark:bg-[#050911] p-4 font-mono text-[11px] leading-relaxed text-slate-700 dark:text-slate-300">
                 {agreementPreview}
               </pre>
             </div>

@@ -1,13 +1,11 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import { APIProvider } from '@vis.gl/react-google-maps';
 import {
-  AlertTriangle,
   Compass,
   Gavel,
-  Globe2,
   List,
   Lock,
   Map as MapIcon,
+  RotateCcw,
   SlidersHorizontal,
   Sparkles,
   WifiOff,
@@ -25,25 +23,33 @@ import { PortfolioView } from './components/PortfolioView';
 import { PropertyCard } from './components/PropertyCard';
 import { TopBar, type AppView } from './components/TopBar';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { useSavedPropertySync, type DealDeltaResult } from './hooks/useSavedPropertySync';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
+  buildPartnerHandle,
   createCleanEmptyWorkspace,
   getActiveSessionEmail,
   getSeededUsers,
   isFounderAdminEmail,
   loadAffiliates,
   loadCustomIntegrations,
+  loadIntegrationRequests,
   loadLedgerTransactions,
+  loadPartnerPortfolios,
   loadPaymentSettings,
   loadPromoCodes,
+  loadStagedAffiliateBatches,
   loadSupportTickets,
   loadUserWorkspace,
   saveAffiliates,
   saveCustomIntegrations,
+  saveIntegrationRequests,
   saveLedgerTransactions,
+  savePartnerPortfolios,
   savePaymentSettings,
   savePromoCodes,
   saveRegisteredUsers,
+  saveStagedAffiliateBatches,
   saveSupportTickets,
   saveUserWorkspace,
   setActiveSessionEmail,
@@ -56,17 +62,30 @@ import {
   updateDealStageRemote,
   type WorkspaceSnapshot,
 } from './services/dataService';
+import {
+  hydrateWorkspaceFromSupabase,
+  submitIntegrationRequestRemote,
+  submitSupportTicketRemote,
+  upsertPartnerPortfolioRemote,
+} from './services/supabaseSyncService';
+import {
+  reconcileDevicePipelineSync,
+  savePropertiesToDeviceVault,
+} from './utils/offlinePropertyCache';
 import type {
   AffiliatePayoutRecord,
   AffiliateReferral,
   BuyBox,
   CustomIntegration,
+  DealPartnerShare,
   DocumentRecord,
   EmailEntry,
   EngagementChannel,
   EngagementRecord,
   FieldRouteStop,
+  IntegrationRequest,
   LedgerTransaction,
+  PartnerPortfolio,
   PaymentProcessorConfig,
   PersonRecord,
   PersonRole,
@@ -77,6 +96,7 @@ import type {
   PromoCode,
   PropertyRecord,
   RegisteredUserRecord,
+  StagedAffiliateBatch,
   SubscriptionTier,
   SupportTicket,
   SupportTicketCategory,
@@ -90,11 +110,16 @@ import {
   PRO_MONTHLY_USD,
   calculateCheckoutTotals,
   extractReferralParams,
-  getLemonSqueezyAffiliateId,
   validatePromoCode,
 } from './utils/paymentAdapter';
 import { applyFreemiumResultGating } from './utils/resultGating';
+import { sanitizeEmail, sanitizeText } from './utils/sanitizer';
 import { applyLocalTransactionRefund } from './utils/supportAndRefunds';
+import {
+  computeTierAvailabilityCounts,
+  filterPropertiesByViewport,
+  type MapViewportBounds,
+} from './utils/viewportFilter';
 
 const AdminDashboardView = lazy(() =>
   import('./components/AdminDashboardView').then((m) => ({ default: m.AdminDashboardView }))
@@ -117,15 +142,22 @@ const SupportContactPanel = lazy(() =>
 const PropertyDossierModal = lazy(() =>
   import('./components/PropertyDossierModal').then((m) => ({ default: m.PropertyDossierModal }))
 );
+const MarketResearchView = lazy(() =>
+  import('./components/MarketResearchView').then((m) => ({ default: m.MarketResearchView }))
+);
+const PartnerPortfoliosView = lazy(() =>
+  import('./components/PartnerPortfoliosView').then((m) => ({ default: m.PartnerPortfoliosView }))
+);
+const IntegrationsView = lazy(() =>
+  import('./components/IntegrationsView').then((m) => ({ default: m.IntegrationsView }))
+);
 
-const GOOGLE_MAPS_API_KEY = ((import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string) || '').trim();
-const HAS_GOOGLE_MAPS_KEY = Boolean(GOOGLE_MAPS_API_KEY);
 const THEME_STORAGE_KEY = 'prob8_theme';
 
 function ViewLoadingFallback() {
   return (
     <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-10">
-      <div className="h-44 animate-pulse rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6" />
+      <div className="h-44 animate-pulse rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-[#FFFFFF] dark:bg-[#08101C] p-6" />
     </div>
   );
 }
@@ -152,7 +184,6 @@ function getInitialDarkTheme(): boolean {
 export default function App() {
   const isOnline = useOnlineStatus();
   const [isDark, setIsDark] = useState<boolean>(getInitialDarkTheme);
-  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   // Sync Tailwind dark class on <html>
   useEffect(() => {
@@ -164,11 +195,11 @@ export default function App() {
     }
   }, [isDark]);
 
-  // Referral ?ref=CODE and Lemon Squeezy ?aff=ID tracking
+  // Referral ?ref=CODE tracking
   const referredByCode = useMemo(() => {
     if (typeof window === 'undefined') return undefined;
-    const { refCode, lemonSqueezyAffId } = extractReferralParams(window.location.search);
-    return refCode ?? lemonSqueezyAffId ?? getLemonSqueezyAffiliateId(window);
+    const { refCode } = extractReferralParams(window.location.search);
+    return refCode;
   }, []);
 
   // Registered users, Promo codes, Affiliates, Payment Settings, Ledger & Custom Integrations
@@ -189,7 +220,23 @@ export default function App() {
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>(() =>
     loadSupportTickets()
   );
-  const [showPublicAffiliatePortal, setShowPublicAffiliatePortal] = useState<boolean>(false);
+  const [partnerPortfolios, setPartnerPortfolios] = useState<PartnerPortfolio[]>(() =>
+    loadPartnerPortfolios()
+  );
+  const [integrationRequests, setIntegrationRequests] = useState<IntegrationRequest[]>(() =>
+    loadIntegrationRequests()
+  );
+  const [stagedBatches, setStagedBatches] = useState<StagedAffiliateBatch[]>(() =>
+    loadStagedAffiliateBatches()
+  );
+  const [showPublicAffiliatePortal, setShowPublicAffiliatePortal] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('portal') === 'affiliate';
+  });
+  const initialAuthMode: 'signin' | 'signup' =
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('auth') === 'signup'
+      ? 'signup'
+      : 'signin';
 
   // Track referral click once
   useEffect(() => {
@@ -229,55 +276,65 @@ export default function App() {
   const [mobileDiscoverPane, setMobileDiscoverPane] = useState<'list' | 'map'>('list');
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [dossierPropertyId, setDossierPropertyId] = useState<string | null>(null);
+  const [marketResearchPropertyId, setMarketResearchPropertyId] = useState<string | null>(null);
+  const [reenteredAlertDeal, setReenteredAlertDeal] = useState<PipelineDeal | null>(null);
   const [focusedPersonId, setFocusedPersonId] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<number | null>(null);
   const [lastSearchQuery, setLastSearchQuery] = useState<{ query?: string; lat?: number; lng?: number; label?: string }>({});
 
   // National Search State
   const [properties, setProperties] = useState<PropertyRecord[]>([]);
-  const [searchCenter, setSearchCenter] = useState<{ lat: number; lng: number; county?: string; state?: string }>({
+  const [viewportBounds, setViewportBounds] = useState<MapViewportBounds | null>(null);
+  const [searchCenter, setSearchCenter] = useState<{
+    lat: number;
+    lng: number;
+    city?: string;
+    county?: string;
+    state?: string;
+    stateName?: string;
+    zoomLevel?: number;
+    boundingBox?: [number, number, number, number];
+  }>({
     lat: 39.8283,
     lng: -98.5795,
   });
   const [activeMarketLabel, setActiveMarketLabel] = useState<string>('National US Coverage');
   const [isNationalBrowse, setIsNationalBrowse] = useState<boolean>(true);
-  const [totalActiveInQuery, setTotalActiveInQuery] = useState<number>(142850);
-  const [totalNationwideActive, setTotalNationwideActive] = useState<number>(142850);
+  const [totalActiveInQuery, setTotalActiveInQuery] = useState<number>(0);
+  const [totalNationwideActive, setTotalNationwideActive] = useState<number>(0);
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [syncSummary, setSyncSummary] = useState<{
-    lastSyncedAt: string;
-    lastSlot: string;
-    statesCovered: number;
-    nextScheduledWindow: string;
-  } | null>(null);
   const [activeBuyBoxFilterId, setActiveBuyBoxFilterId] = useState<string>('');
   const [auctionFilterOnly, setAuctionFilterOnly] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<'motivation' | 'equity' | 'newest' | 'lowest_ask'>('motivation');
   const [minEquityFilter, setMinEquityFilter] = useState<number>(0);
   const [distressFilter, setDistressFilter] = useState<'all' | 'tax_delinquent' | 'vacant' | 'pre_fc'>('all');
-  const [hostedCheckoutNotice, setHostedCheckoutNotice] = useState<{ plan: string; url: string } | null>(null);
 
-  // Listen for Google Maps Demo Key Quota Exceeded event
+  // Hydrate workspace from Supabase Postgres & subscribe to cross-device Realtime changes
   useEffect(() => {
-    const handleQuota = () => setMapsQuotaExceeded(true);
-    window.addEventListener('gmp-quota-exceeded', handleQuota);
-    return () => window.removeEventListener('gmp-quota-exceeded', handleQuota);
-  }, []);
+    if (!isSupabaseConfigured || !supabase || !activeUser) return;
+    let cancelled = false;
+    const syncRemote = () => {
+      setWorkspace((curr) => {
+        if (!curr) return curr;
+        void hydrateWorkspaceFromSupabase(curr).then((hydrated) => {
+          if (!cancelled) setWorkspace(hydrated);
+        });
+        return curr;
+      });
+    };
+    syncRemote();
 
-  // Optional Supabase Realtime listener
-  useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
     const channel = supabase
       .channel('prob8-sync')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'pipeline_deals' }, () => {
-        // Realtime updates handled cleanly
-      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pipeline_deals' }, syncRemote)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'partner_portfolios' }, syncRemote)
       .subscribe();
     return () => {
+      cancelled = true;
       void supabase?.removeChannel(channel);
     };
-  }, []);
+  }, [activeUser?.id]);
 
   // Live Auction Watched Poller (keeps live bid telemetry fresh while watching)
   useEffect(() => {
@@ -321,7 +378,16 @@ export default function App() {
           throw new Error(`Search returned HTTP ${resp.status}`);
         }
         const data = (await resp.json()) as {
-          center: { city: string; state: string; county: string; lat: number; lng: number };
+          center: {
+            city: string;
+            state: string;
+            stateName?: string;
+            county: string;
+            lat: number;
+            lng: number;
+            zoomLevel?: number;
+            boundingBox?: [number, number, number, number];
+          };
           isNationalBrowse: boolean;
           totalActiveInQuery?: number;
           totalNationwideActive?: number;
@@ -342,14 +408,18 @@ export default function App() {
         setSearchCenter({
           lat: data.center.lat,
           lng: data.center.lng,
+          city: data.center.city,
           county: data.center.county,
           state: data.center.state,
+          stateName: data.center.stateName,
+          zoomLevel: data.center.zoomLevel,
+          boundingBox: data.center.boundingBox,
         });
         setIsNationalBrowse(Boolean(data.isNationalBrowse));
         setTotalActiveInQuery(data.totalActiveInQuery ?? (data.properties?.length || 0));
-        setTotalNationwideActive(data.totalNationwideActive ?? 142850);
-        if (data.syncSummary) {
-          setSyncSummary(data.syncSummary);
+        setTotalNationwideActive(data.totalNationwideActive ?? 0);
+        if (data.isNationalBrowse) {
+          setViewportBounds(null);
         }
         setActiveMarketLabel(
           data.isNationalBrowse
@@ -493,26 +563,108 @@ export default function App() {
     });
   }, [properties, auctionFilterOnly, minEquityFilter, distressFilter, activeBuyBoxFilter, sortBy]);
 
+  const viewportFilteredProperties = useMemo(
+    () => filterPropertiesByViewport(filteredProperties, viewportBounds),
+    [filteredProperties, viewportBounds]
+  );
+
   const gatedResults = useMemo(() => {
     const tier: SubscriptionTier = workspace?.profile.subscriptionTier ?? 'free';
     return applyFreemiumResultGating(
-      filteredProperties,
+      viewportFilteredProperties,
       tier,
       isNationalBrowse,
       totalActiveInQuery,
       totalNationwideActive
     );
   }, [
-    filteredProperties,
+    viewportFilteredProperties,
     workspace?.profile.subscriptionTier,
     isNationalBrowse,
     totalActiveInQuery,
     totalNationwideActive,
   ]);
 
+  const headerCounts = useMemo(
+    () =>
+      computeTierAvailabilityCounts(
+        viewportFilteredProperties,
+        totalNationwideActive,
+        workspace?.profile.subscriptionTier ?? 'free'
+      ),
+    [viewportFilteredProperties, totalNationwideActive, workspace?.profile.subscriptionTier]
+  );
+
+  // Device property sync handler (uses unit-tested reconcileDevicePipelineSync & IndexedDB device vault)
+  const handlePropertyDeltas = useCallback(
+    (deltas: DealDeltaResult[]) => {
+      if (deltas.length === 0) return;
+      setWorkspace((prev) => {
+        if (!prev) return prev;
+        const reconciled = reconcileDevicePipelineSync(prev.pipelineDeals, deltas);
+        if (reconciled.reenteredDeals.length > 0) {
+          setReenteredAlertDeal(reconciled.reenteredDeals[0]);
+        }
+        if (reconciled.changedCount === 0) return prev;
+        if (activeUser?.email) {
+          void savePropertiesToDeviceVault(activeUser.email, reconciled.deals);
+        }
+        return { ...prev, pipelineDeals: reconciled.deals };
+      });
+    },
+    [activeUser?.email]
+  );
+
+  useSavedPropertySync(
+    activeUser?.email ?? null,
+    workspace?.pipelineDeals ?? [],
+    handlePropertyDeltas
+  );
+
+  // AI Agent & Automation Semantic Window Bridge
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    (window as unknown as { __PROB8_AGENT_API__?: Record<string, unknown> }).__PROB8_AGENT_API__ = {
+      version: '2026.4',
+      totalUsCounties: 3143,
+      getSummary: () => ({
+        signedIn: Boolean(activeUser),
+        activeView,
+        totalNationwideActive: headerCounts.totalNationwide,
+        availableToUser: headerCounts.availableToUser,
+        visibleCount: gatedResults.unlocked.length,
+        pipelineCount: workspace?.pipelineDeals.length ?? 0,
+        partnerPortfoliosCount: partnerPortfolios.length,
+      }),
+      search: (q: string) => runSearch({ query: q, label: q }),
+      openMarketResearch: (propertyId: string) => {
+        setMarketResearchPropertyId(propertyId);
+        setActiveView('market_research');
+      },
+      navigate: (view: AppView) => setActiveView(view),
+    };
+  }, [
+    activeUser,
+    activeView,
+    headerCounts,
+    gatedResults.unlocked.length,
+    workspace?.pipelineDeals.length,
+    partnerPortfolios.length,
+    runSearch,
+  ]);
+
   const dossierProperty = useMemo(
     () => knownProperties.find((p) => p.id === dossierPropertyId) ?? null,
     [knownProperties, dossierPropertyId]
+  );
+
+  const marketResearchProperty = useMemo(
+    () =>
+      knownProperties.find((p) => p.id === marketResearchPropertyId) ??
+      gatedResults.unlocked[0] ??
+      knownProperties[0] ??
+      null,
+    [knownProperties, marketResearchPropertyId, gatedResults.unlocked]
   );
 
   // Admin Dashboard, Affiliate & Payment callbacks
@@ -702,6 +854,105 @@ export default function App() {
     savePaymentSettings(cfg);
   }, []);
 
+  const handleGenerateStagedAffiliateBatch = useCallback(() => {
+    const eligible = affiliates.filter((a) => a.commissionsOwedUsd > 0);
+    const items = eligible.map((a) => ({
+      affiliateId: a.id,
+      partnerName: a.partnerName,
+      partnerEmail: a.partnerEmail,
+      referralCode: a.referralCode,
+      method: a.payoutMethod,
+      payoutDestination: a.payoutDestination,
+      taxFormReady: a.signedTaxForm,
+      conversions: a.activeProConversions + a.lifetimeConversions,
+      amountUsd: Number(a.commissionsOwedUsd.toFixed(2)),
+    }));
+    const batch: StagedAffiliateBatch = {
+      id: createId('batch'),
+      periodLabel: new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+      createdAt: new Date().toISOString(),
+      status: 'awaiting_approval',
+      totalUsd: Number(items.reduce((s, x) => s + x.amountUsd, 0).toFixed(2)),
+      items,
+    };
+    setStagedBatches((prev) => {
+      const next = [batch, ...prev];
+      saveStagedAffiliateBatches(next);
+      return next;
+    });
+  }, [affiliates]);
+
+  const handleApproveStagedAffiliateBatch = useCallback((batchId: string) => {
+    const target = stagedBatches.find((b) => b.id === batchId);
+    if (!target || target.status === 'approved_disbursed') return;
+    target.items.forEach((item) => handleMarkAffiliatePaid(item.affiliateId));
+    setStagedBatches((prev) => {
+      const next = prev.map((b) =>
+        b.id === batchId
+          ? { ...b, status: 'approved_disbursed' as const, approvedAt: new Date().toISOString() }
+          : b
+      );
+      saveStagedAffiliateBatches(next);
+      return next;
+    });
+  }, [stagedBatches, handleMarkAffiliatePaid]);
+
+  const handleSubmitIntegrationRequest = useCallback(
+    async (input: { toolName: string; category: string; useCase: string }) => {
+      const created: IntegrationRequest = {
+        id: createId('intreq'),
+        toolName: sanitizeText(input.toolName, 80),
+        category: sanitizeText(input.category, 60),
+        useCase: sanitizeText(input.useCase, 400),
+        requestedByEmail: sanitizeEmail(activeUser?.email || 'member@prob8.app'),
+        votes: 1,
+        status: 'submitted',
+        createdAt: new Date().toISOString(),
+      };
+      setIntegrationRequests((prev) => {
+        const next = [created, ...prev];
+        saveIntegrationRequests(next);
+        return next;
+      });
+      void submitIntegrationRequestRemote(created);
+      await fetch('/api/integrations/requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(created),
+      }).catch(() => null);
+    },
+    [activeUser?.email]
+  );
+
+  const handleUpvoteIntegrationRequest = useCallback((id: string) => {
+    setIntegrationRequests((prev) => {
+      const next = prev.map((r) => (r.id === id ? { ...r, votes: r.votes + 1 } : r));
+      saveIntegrationRequests(next);
+      return next;
+    });
+  }, []);
+
+  const handleUpdateIntegrationRequestStatus = useCallback(
+    (id: string, status: IntegrationRequest['status']) => {
+      setIntegrationRequests((prev) => {
+        const next = prev.map((r) => (r.id === id ? { ...r, status } : r));
+        saveIntegrationRequests(next);
+        return next;
+      });
+      if (activeUser && isFounderAdminEmail(activeUser.email)) {
+        void fetch(`/api/integrations/requests/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-prob8-admin-email': activeUser.email,
+          },
+          body: JSON.stringify({ status }),
+        }).catch(() => null);
+      }
+    },
+    [activeUser]
+  );
+
   // Sync Support Tickets from server store cleanly when activeUser changes
   useEffect(() => {
     if (!activeUser) return;
@@ -775,6 +1026,7 @@ export default function App() {
           saveSupportTickets(next);
           return next;
         });
+        void submitSupportTicketRemote(data.ticket);
         return { ok: true, ticket: data.ticket };
       } catch {
         const now = new Date().toISOString();
@@ -858,7 +1110,7 @@ export default function App() {
       }
 
       if (input.externalOrderId || input.ticketId) {
-        const resp = await fetch('/api/admin/lemonsqueezy/refund', {
+        const resp = await fetch('/api/admin/refunds', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -943,11 +1195,11 @@ export default function App() {
     [activeUser, registeredUsers, handleChangeUserTier]
   );
 
-  // Auth Gate (or Public Become-an-Affiliate Portal) when signed out
+  // Signed-Out Experience: Architectural Blueprint Website -> Auth -> Public Affiliate Portal
   if (!activeUser || !workspace) {
     if (showPublicAffiliatePortal) {
       return (
-        <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#090D16] text-slate-900 dark:text-white">
+        <div className="min-h-screen bg-[#FFFFFF] dark:bg-[#050911] text-[#08101C] dark:text-white">
           <ErrorBoundary fallbackTitle="Affiliate Portal Error">
             <Suspense fallback={<ViewLoadingFallback />}>
               <AffiliatePortalView
@@ -964,6 +1216,7 @@ export default function App() {
       <AuthGateModal
         registeredUsers={registeredUsers}
         referredByCode={referredByCode}
+        initialMode={initialAuthMode}
         isDark={isDark}
         onToggleTheme={() => setIsDark((d) => !d)}
         onOpenAffiliatePortal={() => setShowPublicAffiliatePortal(true)}
@@ -1079,20 +1332,9 @@ export default function App() {
         promoCode: appliedPromo?.code,
         grossUsd: totals.grossUsd,
         isTrial,
-        affiliateCode:
-          workspace.profile.referredBy || getLemonSqueezyAffiliateId(window),
+        affiliateCode: workspace.profile.referredBy,
       }),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((res: { checkoutUrl?: string | null } | null) => {
-        if (res?.checkoutUrl) {
-          setHostedCheckoutNotice({
-            plan: plan === 'vip_lifetime' ? 'Prob8 Lifetime ($699)' : 'Prob8 Pro ($79/mo)',
-            url: res.checkoutUrl,
-          });
-        }
-      })
-      .catch(() => null);
+    }).catch(() => null);
   };
 
   const handleNavigateView = (view: AppView) => {
@@ -1151,6 +1393,226 @@ export default function App() {
       ...prev,
       pipelineDeals: prev.pipelineDeals.filter((d) => d.id !== dealId),
     }));
+  };
+
+  const handleArchiveDeal = (dealId: string) => {
+    updateWorkspace((prev) => ({
+      ...prev,
+      pipelineDeals: prev.pipelineDeals.map((d) =>
+        d.id === dealId ? { ...d, isArchived: true, updatedAt: new Date().toISOString() } : d
+      ),
+    }));
+  };
+
+  const handleAddPartnerToDeal = async (
+    dealId: string,
+    rawHandle: string,
+    role: DealPartnerShare['role']
+  ): Promise<{ ok: boolean; message: string }> => {
+    const cleaned = sanitizeText(rawHandle, 80).trim();
+    if (!cleaned) {
+      return { ok: false, message: 'Enter a partner @username or email address first.' };
+    }
+    const normalizedInput = cleaned.toLowerCase();
+    const matchedUser = registeredUsers.find(
+      (u) =>
+        u.email.toLowerCase() === normalizedInput ||
+        (u.partnerHandle || '').replace(/^@+/, '').toLowerCase() === normalizedInput.replace(/^@+/, '')
+    );
+    let resolvedHandle = (matchedUser?.partnerHandle || normalizedInput).replace(/^@+/, '');
+    let resolvedName = matchedUser?.fullName || resolvedHandle;
+
+    try {
+      const resp = await fetch('/api/partners/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: cleaned }),
+      });
+      if (resp.ok) {
+        const data = (await resp.json()) as { partner?: { handle?: string; fullName?: string } };
+        if (data.partner?.handle) {
+          resolvedHandle = data.partner.handle.replace(/^@+/, '');
+        }
+        if (data.partner?.fullName && !matchedUser) {
+          resolvedName = sanitizeText(data.partner.fullName, 80) || resolvedName;
+        }
+      }
+    } catch {
+      // Fallback gracefully to local handle resolution when offline
+    }
+
+    const formattedHandle = `@${resolvedHandle}`;
+    const existingDeal = workspace.pipelineDeals.find((d) => d.id === dealId);
+    if (
+      existingDeal?.partners?.some(
+        (p) => p.handle.replace(/^@+/, '').toLowerCase() === resolvedHandle.toLowerCase()
+      )
+    ) {
+      return { ok: false, message: `${formattedHandle} is already connected to this deal.` };
+    }
+
+    const newPartner: DealPartnerShare = {
+      id: createId('prt'),
+      handle: formattedHandle,
+      fullName: resolvedName,
+      role,
+      addedAt: new Date().toISOString(),
+    };
+    updateWorkspace((prev) => ({
+      ...prev,
+      pipelineDeals: prev.pipelineDeals.map((d) => {
+        if (d.id !== dealId) return d;
+        const existing = d.partners ?? [];
+        if (
+          existing.some(
+            (p) => p.handle.replace(/^@+/, '').toLowerCase() === resolvedHandle.toLowerCase()
+          )
+        ) {
+          return d;
+        }
+        return {
+          ...d,
+          partners: [...existing, newPartner],
+          lastPartnerUpdatedBy: prev.profile.partnerHandle || prev.profile.email,
+          updatedAt: new Date().toISOString(),
+        };
+      }),
+    }));
+    return { ok: true, message: `${formattedHandle} synced to deal in real time.` };
+  };
+
+  const handleAssignPartnerPortfolio = (dealId: string, portfolioId: string | undefined) => {
+    updateWorkspace((prev) => ({
+      ...prev,
+      pipelineDeals: prev.pipelineDeals.map((d) =>
+        d.id === dealId
+          ? {
+              ...d,
+              partnerPortfolioId: portfolioId,
+              lastPartnerUpdatedBy: prev.profile.partnerHandle || prev.profile.email,
+              updatedAt: new Date().toISOString(),
+            }
+          : d
+      ),
+    }));
+  };
+
+  const handleCreatePartnerPortfolio = (input: {
+    name: string;
+    description: string;
+    defaultEquitySplitPct: number;
+    initialPartnerHandle?: string;
+  }) => {
+    const ownerHandle =
+      workspace.profile.partnerHandle ||
+      buildPartnerHandle(workspace.profile.fullName, workspace.profile.email, workspace.profile.id);
+    const members: DealPartnerShare[] = [];
+    if (input.initialPartnerHandle?.trim()) {
+      const rawH = sanitizeText(input.initialPartnerHandle, 48).replace(/^@+/, '');
+      if (rawH) {
+        members.push({
+          id: createId('pmem'),
+          handle: `@${rawH.toLowerCase()}`,
+          fullName: rawH,
+          role: 'co_owner',
+          addedAt: new Date().toISOString(),
+        });
+      }
+    }
+    const created: PartnerPortfolio = {
+      id: createId('pport'),
+      name: sanitizeText(input.name, 80),
+      description: sanitizeText(input.description, 240),
+      ownerHandle,
+      members,
+      defaultEquitySplitPct: Math.min(99, Math.max(1, Number(input.defaultEquitySplitPct) || 50)),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setPartnerPortfolios((prev) => {
+      const next = [created, ...prev];
+      savePartnerPortfolios(next);
+      return next;
+    });
+    void upsertPartnerPortfolioRemote(created);
+  };
+
+  const handleAddPortfolioMember = async (
+    portfolioId: string,
+    rawHandle: string,
+    role: DealPartnerShare['role']
+  ): Promise<{ ok: boolean; message: string }> => {
+    const cleaned = sanitizeText(rawHandle, 80).trim();
+    if (!cleaned) {
+      return { ok: false, message: 'Enter a partner @username or email address to invite.' };
+    }
+    const normalizedInput = cleaned.toLowerCase();
+    const matchedUser = registeredUsers.find(
+      (u) =>
+        u.email.toLowerCase() === normalizedInput ||
+        (u.partnerHandle || '').replace(/^@+/, '').toLowerCase() === normalizedInput.replace(/^@+/, '')
+    );
+    let resolvedHandle = (matchedUser?.partnerHandle || normalizedInput).replace(/^@+/, '');
+    let resolvedName = matchedUser?.fullName || resolvedHandle;
+
+    try {
+      const resp = await fetch('/api/partners/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: cleaned }),
+      });
+      if (resp.ok) {
+        const data = (await resp.json()) as { partner?: { handle?: string; fullName?: string } };
+        if (data.partner?.handle) {
+          resolvedHandle = data.partner.handle.replace(/^@+/, '');
+        }
+        if (data.partner?.fullName && !matchedUser) {
+          resolvedName = sanitizeText(data.partner.fullName, 80) || resolvedName;
+        }
+      }
+    } catch {
+      // Fallback to local resolution
+    }
+
+    const targetPortfolio = partnerPortfolios.find((pf) => pf.id === portfolioId);
+    if (
+      targetPortfolio?.members.some(
+        (m) => m.handle.replace(/^@+/, '').toLowerCase() === resolvedHandle.toLowerCase()
+      )
+    ) {
+      return { ok: false, message: `@${resolvedHandle} is already in this Partner Portfolio.` };
+    }
+
+    const formattedHandle = `@${resolvedHandle}`;
+    setPartnerPortfolios((prev) => {
+      const next = prev.map((pf) => {
+        if (pf.id !== portfolioId) return pf;
+        if (
+          pf.members.some(
+            (m) => m.handle.replace(/^@+/, '').toLowerCase() === resolvedHandle.toLowerCase()
+          )
+        ) {
+          return pf;
+        }
+        return {
+          ...pf,
+          members: [
+            ...pf.members,
+            {
+              id: createId('pmem'),
+              handle: formattedHandle,
+              fullName: resolvedName,
+              role,
+              addedAt: new Date().toISOString(),
+            },
+          ],
+          updatedAt: new Date().toISOString(),
+        };
+      });
+      savePartnerPortfolios(next);
+      return next;
+    });
+    return { ok: true, message: `Added ${formattedHandle} to Partner Portfolio.` };
   };
 
   const handlePromoteToPortfolio = (deal: PipelineDeal) => {
@@ -1278,7 +1740,13 @@ export default function App() {
       phones: PhoneEntry[];
       emails: EmailEntry[];
       mailingAddress: string;
+      publicLookupLinks?: Array<{ label: string; url: string }>;
     };
+
+    const lookupNotes =
+      data.publicLookupLinks && data.publicLookupLinks.length > 0
+        ? `Public Records Search: ${data.publicLookupLinks.map((l) => `${l.label} (${l.url})`).join(' | ')}`
+        : '';
 
     let targetPersonId = '';
     updateWorkspace((prev) => {
@@ -1290,9 +1758,13 @@ export default function App() {
         targetPersonId = existing.id;
         const updated: PersonRecord = {
           ...existing,
-          phones: data.phones,
-          emails: data.emails,
+          phones: data.phones.length > 0 ? data.phones : existing.phones,
+          emails: data.emails.length > 0 ? data.emails : existing.emails,
           mailingAddress: data.mailingAddress || existing.mailingAddress,
+          notes:
+            lookupNotes && !existing.notes.includes('Public Records Search:')
+              ? [existing.notes, lookupNotes].filter(Boolean).join('\n')
+              : existing.notes,
           skipTraced: true,
         };
         void upsertPersonRemote(updated);
@@ -1307,7 +1779,12 @@ export default function App() {
           phones: data.phones,
           emails: data.emails,
           mailingAddress: data.mailingAddress || property.executorMailingAddress,
-          notes: `Skip-traced from ${property.probateCaseNumber} (${property.county}, ${property.state})`,
+          notes: [
+            `Probate Case ${property.probateCaseNumber} (${property.county}, ${property.state})`,
+            lookupNotes,
+          ]
+            .filter(Boolean)
+            .join('\n'),
           skipTraced: true,
           createdAt: new Date().toISOString(),
         };
@@ -1338,7 +1815,10 @@ export default function App() {
         personId: targetPersonId,
         channel: 'skip_trace',
         direction: 'internal',
-        summary: `Skip traced ${property.executorName}: ${data.phones[0]?.number ?? ''} · ${data.emails[0]?.address ?? ''}`,
+        summary:
+          data.phones[0]?.number || data.emails[0]?.address
+            ? `Skip traced ${property.executorName}: ${data.phones[0]?.number ?? ''} · ${data.emails[0]?.address ?? ''}`
+            : `Public records directory links queued for ${property.executorName} (${property.county} Probate & Assessor)`,
         createdAt: new Date().toISOString(),
       };
 
@@ -1365,16 +1845,22 @@ export default function App() {
       phones: PhoneEntry[];
       emails: EmailEntry[];
       mailingAddress: string;
+      publicLookupLinks?: Array<{ label: string; url: string }>;
     };
 
     updateWorkspace((prev) => {
+      const lookupNotes =
+        data.publicLookupLinks && data.publicLookupLinks.length > 0
+          ? `Public Records Search: ${data.publicLookupLinks.map((l) => `${l.label} (${l.url})`).join(' | ')}`
+          : '';
       const nextPeople = prev.people.map((p) => {
         if (p.id !== person.id) return p;
         const updated: PersonRecord = {
           ...p,
-          phones: data.phones,
-          emails: data.emails,
+          phones: data.phones.length > 0 ? data.phones : p.phones,
+          emails: data.emails.length > 0 ? data.emails : p.emails,
           mailingAddress: data.mailingAddress || p.mailingAddress,
+          notes: lookupNotes && !p.notes.includes('Public Records Search:') ? [p.notes, lookupNotes].filter(Boolean).join('\n') : p.notes,
           skipTraced: true,
         };
         void upsertPersonRemote(updated);
@@ -1386,7 +1872,10 @@ export default function App() {
         personId: person.id,
         channel: 'skip_trace',
         direction: 'internal',
-        summary: `Skip traced CRM contact ${person.fullName}: ${data.phones[0]?.number ?? ''} · ${data.emails[0]?.address ?? ''}`,
+        summary:
+          data.phones[0]?.number || data.emails[0]?.address
+            ? `Skip traced CRM contact ${person.fullName}: ${data.phones[0]?.number ?? ''} · ${data.emails[0]?.address ?? ''}`
+            : `Public records directory lookup queued for ${person.fullName}`,
         createdAt: new Date().toISOString(),
       };
       return {
@@ -1730,25 +2219,16 @@ export default function App() {
   const isExclusiveAdmin =
     workspace.profile.isAdmin && isFounderAdminEmail(workspace.profile.email);
 
+  const myPartnerHandle =
+    workspace.profile.partnerHandle ||
+    buildPartnerHandle(workspace.profile.fullName, workspace.profile.email, workspace.profile.id);
+
   const appShell = (
-      <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#090D16] text-slate-900 dark:text-white transition-colors">
-        {/* Mandatory Google Maps Demo Key Quota Exceeded Banner */}
-        {HAS_GOOGLE_MAPS_KEY && mapsQuotaExceeded && (
-          <div className="bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-900 px-4 py-2 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between gap-2 z-50">
-            <span className="flex items-center gap-2 font-medium">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
-              Google Maps API Demo Key quota reached. Some map tiles or autocomplete suggestions may be temporarily unavailable.
-            </span>
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold shrink-0"
-            >
-              Learn more
-            </a>
-          </div>
-        )}
+      <div
+        className="min-h-screen flex flex-col bg-[#FFFFFF] dark:bg-[#050911] text-[#08101C] dark:text-white transition-colors"
+        data-agent-platform="prob8"
+        data-agent-counties="3143"
+      >
 
         {/* Offline Indicator */}
         {!isOnline && (
@@ -1758,13 +2238,47 @@ export default function App() {
           </div>
         )}
 
+        {/* Re-Entered Probate Notification Toast */}
+        {reenteredAlertDeal && (
+          <div
+            role="alert"
+            className="bg-emerald-600 text-white px-4 py-2.5 text-xs font-semibold flex flex-wrap items-center justify-between gap-2 z-50"
+          >
+            <span>
+              RE-ENTERED PROBATE ALERT: {reenteredAlertDeal.property.address} ({reenteredAlertDeal.property.probateCaseNumber}) returned to active probate docket from your archived watchlist!
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveView('pipeline');
+                  setReenteredAlertDeal(null);
+                }}
+                className="rounded-lg bg-white px-3 py-1 text-slate-900 font-bold hover:bg-emerald-50"
+              >
+                Inspect in Pipeline
+              </button>
+              <button
+                type="button"
+                onClick={() => setReenteredAlertDeal(null)}
+                className="rounded-lg border border-white/40 px-2.5 py-1 text-white hover:bg-white/10"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         <TopBar
           activeView={activeView}
           onNavigate={handleNavigateView}
-          pipelineCount={workspace.pipelineDeals.length}
+          pipelineCount={workspace.pipelineDeals.filter((d) => !d.isArchived).length}
+          partnerPortfolioCount={partnerPortfolios.length}
           peopleCount={workspace.people.length}
           portfolioCount={workspace.portfolioAssets.length}
           buyBoxCount={workspace.buyBoxes.filter((b) => b.isActive).length}
+          totalNationwideCount={headerCounts.totalNationwide}
+          availableToUserCount={headerCounts.availableToUser}
           openSupportCount={
             isExclusiveAdmin
               ? supportTickets.filter((t) => t.status === 'open' || t.status === 'in_review').length
@@ -1778,65 +2292,17 @@ export default function App() {
           userEmail={workspace.profile.email}
         />
 
-        {/* Hosted Lemon Squeezy Checkout Link Banner (when live checkout URL env var is set) */}
-        {hostedCheckoutNotice && (
-          <div className="bg-emerald-50 dark:bg-emerald-950/60 border-b border-emerald-200 dark:border-emerald-900 px-4 py-2 text-emerald-900 dark:text-emerald-200 text-xs flex items-center justify-between gap-2 z-40">
-            <span className="font-medium">
-              Live Lemon Squeezy hosted checkout ready for <strong>{hostedCheckoutNotice.plan}</strong>.
-            </span>
-            <div className="flex items-center gap-3 shrink-0">
-              <a
-                href={hostedCheckoutNotice.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg bg-[#0F766E] px-3 py-1 font-semibold text-white hover:bg-[#0D625B]"
-              >
-                Complete Hosted Payment
-              </a>
-              <button
-                type="button"
-                onClick={() => setHostedCheckoutNotice(null)}
-                className="underline text-xs font-semibold"
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
-        )}
-
         <main className="flex-1">
           {activeView === 'discover' && (
             <div className="mx-auto max-w-[1440px] px-4 md:px-6 py-4 md:py-5 space-y-4">
-              {/* Live Nationwide / County Dynamic Counter & Filter Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300">
-                  <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-slate-900 dark:text-white">
-                    <Globe2 className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
-                    {liveCounterText}
-                  </span>
-                  <span className="hidden sm:inline font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
-                    · {syncSummary?.statesCovered ?? 51} Jurisdictions (50 States + DC) · Auto-Sync M–F 11 AM &amp; 3 PM ET
-                  </span>
-                  {!isNationalBrowse && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <button
-                        type="button"
-                        onClick={() => void runSearch({})}
-                        className="font-semibold text-[#0F766E] dark:text-emerald-400 hover:underline"
-                      >
-                        Reset to National US
-                      </button>
-                    </>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 w-full sm:w-auto">
+              {/* Clean Single Filter Bar (Redundant coverage text & duplicate tier banner removed — counts live cleanly in TopBar bubbles) */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                   <select
                     aria-label="Sort probate properties"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                    className="h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                    className="h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-[#FFFFFF] dark:bg-[#08101C] px-2.5 text-xs font-semibold text-[#08101C] dark:text-slate-200"
                   >
                     <option value="motivation">Sort: Motivation Score</option>
                     <option value="equity">Sort: Highest Equity %</option>
@@ -1848,7 +2314,7 @@ export default function App() {
                     aria-label="Filter by minimum equity"
                     value={minEquityFilter}
                     onChange={(e) => setMinEquityFilter(Number(e.target.value))}
-                    className="h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                    className="h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-[#FFFFFF] dark:bg-[#08101C] px-2.5 text-xs font-semibold text-[#08101C] dark:text-slate-200"
                   >
                     <option value={0}>Equity: Any</option>
                     <option value={30}>30%+ Equity</option>
@@ -1860,7 +2326,7 @@ export default function App() {
                     aria-label="Filter by distress flag"
                     value={distressFilter}
                     onChange={(e) => setDistressFilter(e.target.value as typeof distressFilter)}
-                    className="h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                    className="h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-[#FFFFFF] dark:bg-[#08101C] px-2.5 text-xs font-semibold text-[#08101C] dark:text-slate-200"
                   >
                     <option value="all">Distress: All</option>
                     <option value="tax_delinquent">Tax Delinquent</option>
@@ -1873,8 +2339,8 @@ export default function App() {
                     onClick={() => setAuctionFilterOnly((v) => !v)}
                     className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors ${
                       auctionFilterOnly
-                        ? 'border-indigo-500 bg-indigo-600 text-white'
-                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200'
+                        ? 'border-[#0B6B56] dark:border-[#4ECBA8] bg-[#0B6B56] dark:bg-[#4ECBA8] text-[#FFFFFF] dark:text-[#050911]'
+                        : 'border-[#E2EBEB] dark:border-[#172A46] bg-[#FFFFFF] dark:bg-[#08101C] text-[#08101C] dark:text-slate-200'
                     }`}
                   >
                     <Gavel className="h-3.5 w-3.5" />
@@ -1888,7 +2354,7 @@ export default function App() {
                         aria-label="Filter results by Buy-Box"
                         value={activeBuyBoxFilterId}
                         onChange={(e) => setActiveBuyBoxFilterId(e.target.value)}
-                        className="h-9 min-w-0 max-w-[180px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] px-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 truncate"
+                        className="h-9 min-w-0 max-w-[180px] rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-[#FFFFFF] dark:bg-[#08101C] px-2.5 text-xs font-medium text-[#08101C] dark:text-slate-200 truncate"
                       >
                         <option value="">All Search Results</option>
                         {workspace.buyBoxes.map((b) => (
@@ -1898,13 +2364,27 @@ export default function App() {
                     </div>
                   )}
 
+                  {(!isNationalBrowse || (viewportBounds && viewportBounds.zoom > 4.2)) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewportBounds(null);
+                        void runSearch({});
+                      }}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#0B6B56]/40 dark:border-[#4ECBA8]/40 bg-[#E8FAF4] dark:bg-[#4ECBA8]/15 px-3 text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6] hover:opacity-90"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reset National US
+                    </button>
+                  )}
+
                   {/* Mobile List/Map View Switcher */}
-                  <div className="inline-flex lg:hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] p-1 shrink-0 ml-auto">
+                  <div className="inline-flex lg:hidden rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-[#FFFFFF] dark:bg-[#08101C] p-1 shrink-0 ml-auto">
                     <button
                       type="button"
                       onClick={() => setMobileDiscoverPane('list')}
                       className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                        mobileDiscoverPane === 'list' ? 'bg-slate-900 dark:bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-300'
+                        mobileDiscoverPane === 'list' ? 'bg-[#0B6B56] dark:bg-[#4ECBA8] text-[#FFFFFF] dark:text-[#050911]' : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       <List className="h-3.5 w-3.5" />
@@ -1914,7 +2394,7 @@ export default function App() {
                       type="button"
                       onClick={() => setMobileDiscoverPane('map')}
                       className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                        mobileDiscoverPane === 'map' ? 'bg-slate-900 dark:bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-300'
+                        mobileDiscoverPane === 'map' ? 'bg-[#0B6B56] dark:bg-[#4ECBA8] text-[#FFFFFF] dark:text-[#050911]' : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       <MapIcon className="h-3.5 w-3.5" />
@@ -1922,48 +2402,6 @@ export default function App() {
                     </button>
                   </div>
                 </div>
-              </div>
-
-              {/* Transparent Free Tier Missing-Out Strip vs 100% Unlocked Pro Strip */}
-              <div
-                aria-label="Tier Coverage Status"
-                className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs ${
-                  gatedResults.isGated
-                    ? 'border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/25 text-amber-950 dark:text-amber-200'
-                    : 'border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-950/25 text-emerald-950 dark:text-emerald-200'
-                }`}
-              >
-                {gatedResults.isGated ? (
-                  <>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Lock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <span>
-                        <strong>Free Tier Coverage:</strong> Showing{' '}
-                        <span className="font-mono font-bold">{gatedResults.unlocked.length}</span> properties (max{' '}
-                        {gatedResults.perCountyLimit}/county across {gatedResults.countiesRepresented} counties) ·{' '}
-                        <strong className="font-mono text-rose-700 dark:text-rose-300">
-                          Missing out on {gatedResults.lockedCount.toLocaleString()} of {gatedResults.totalAvailable.toLocaleString()} available
-                        </strong>
-                        .
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowAccountModal(true)}
-                      className="rounded-lg bg-[#0F766E] px-3 py-1 text-xs font-semibold text-white hover:bg-[#0D625B] shrink-0"
-                    >
-                      Unlock 100% Map &amp; List
-                    </button>
-                  </>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="h-3.5 w-3.5 text-[#0F766E] dark:text-emerald-400 shrink-0" />
-                    <span>
-                      <strong>100% Unlocked ({workspace.profile.subscriptionTier === 'vip_lifetime' ? 'VIP Lifetime' : 'Prob8 Pro'}):</strong>{' '}
-                      Displaying all <span className="font-mono font-bold">{gatedResults.unlocked.length}</span> live properties on both List &amp; Map ({gatedResults.totalAvailable.toLocaleString()} indexed across {gatedResults.countiesRepresented} counties).
-                    </span>
-                  </div>
-                )}
               </div>
 
               {searchError && (
@@ -1976,7 +2414,7 @@ export default function App() {
                 <div
                   className={`${
                     mobileDiscoverPane === 'map' ? 'min-h-[540px] sm:min-h-[640px]' : ''
-                  } lg:col-span-7 lg:order-2 lg:sticky lg:top-[72px] lg:h-[calc(100vh-132px)]`}
+                  } lg:col-span-7 lg:order-2 lg:sticky lg:top-[72px] lg:h-[calc(100vh-118px)]`}
                 >
                   <NationalSearchMap
                     properties={gatedResults.unlocked}
@@ -1984,14 +2422,16 @@ export default function App() {
                     center={searchCenter}
                     isNationalBrowse={isNationalBrowse}
                     onSelectProperty={(p) => setDossierPropertyId(p.id)}
+                    onOpenMarketResearch={(p) => {
+                      setMarketResearchPropertyId(p.id);
+                      setActiveView('market_research');
+                    }}
                     onSearchLocation={(query) => void runSearch({ query, label: query })}
                     onUseMyLocation={handleUseMyLocation}
+                    onViewportChange={setViewportBounds}
                     isSearching={isSearching}
                     savedPropertyIds={savedPropertyIds}
                     hideMapOnMobile={mobileDiscoverPane === 'list'}
-                    totalAvailable={gatedResults.totalAvailable}
-                    lockedCount={gatedResults.lockedCount}
-                    isProUnlocked={!gatedResults.isGated}
                   />
                 </div>
 
@@ -2000,34 +2440,37 @@ export default function App() {
                     mobileDiscoverPane === 'map' ? 'hidden lg:block' : 'block'
                   }`}
                 >
-                  {isSearching ? (
+                      {isSearching ? (
                     <div className="space-y-3">
                       {[1, 2, 3].map((idx) => (
                         <div
                           key={idx}
-                          className="h-36 animate-pulse rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4"
+                          className="h-36 animate-pulse rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-[#FFFFFF] dark:bg-[#08101C] p-4"
                         />
                       ))}
                     </div>
                   ) : gatedResults.unlocked.length === 0 ? (
-                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-8 text-center">
-                      <Compass className="mx-auto h-7 w-7 text-[#0F766E] dark:text-emerald-400" />
-                      <h2 className="mt-3 font-display text-base font-bold text-slate-900 dark:text-white">
-                        No Parcels Match This Filter
+                    <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-[#FFFFFF] dark:bg-[#08101C] p-8 text-center">
+                      <Compass className="mx-auto h-7 w-7 text-[#0B6B56] dark:text-[#8DF4D6]" />
+                      <h2 className="mt-3 font-display text-base font-bold text-[#08101C] dark:text-white">
+                        No Properties Found in This View
                       </h2>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        Clear your active Buy-Box or Auction filter, or search another US county.
+                        Zoom out on the map, clear active filters, or search another US county, city, or state.
                       </p>
-                      {(activeBuyBoxFilterId || auctionFilterOnly) && (
+                      {(activeBuyBoxFilterId || auctionFilterOnly || !isNationalBrowse || viewportBounds) && (
                         <button
                           type="button"
                           onClick={() => {
                             setActiveBuyBoxFilterId('');
                             setAuctionFilterOnly(false);
+                            setViewportBounds(null);
+                            void runSearch({});
                           }}
-                          className="mt-4 h-9 rounded-xl bg-slate-900 dark:bg-emerald-600 px-4 text-xs font-semibold text-white"
+                          className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B6B56] dark:bg-[#4ECBA8] px-4 text-xs font-bold text-[#FFFFFF] dark:text-[#050911]"
                         >
-                          Clear Filters
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Reset Map &amp; Filters
                         </button>
                       )}
                     </div>
@@ -2043,6 +2486,11 @@ export default function App() {
                             isSaved={savedPropertyIds.has(prop.id)}
                             matchedBuyBoxNames={matched}
                             onOpenDossier={(p) => setDossierPropertyId(p.id)}
+                            onOpenMarketResearch={(p) => {
+                              setMarketResearchPropertyId(p.id);
+                              setActiveView('market_research');
+                            }}
+                            onQuickSaveToPipeline={(p) => handleSaveToPipeline(p)}
                           />
                         );
                       })}
@@ -2058,7 +2506,7 @@ export default function App() {
                               append: true,
                             })
                           }
-                          className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] text-xs font-semibold text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800"
+                          className="w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-[#FFFFFF] dark:bg-[#08101C] text-xs font-semibold text-[#08101C] dark:text-white hover:bg-[#F6F9FA] dark:hover:bg-[#0E1B2E]"
                         >
                           Load More Probate Parcels
                         </button>
@@ -2069,21 +2517,27 @@ export default function App() {
                         <div
                           role="region"
                           aria-label="Prob8 Pro Lead Unlock Banner"
-                          className="rounded-2xl border border-indigo-500/35 bg-gradient-to-br from-slate-900 via-[#0F172A] to-indigo-950 p-5 text-white shadow-lg space-y-3"
+                          className="rounded-2xl border border-[#172A46] bg-[#08101C] p-5 text-white shadow-lg space-y-3"
                         >
                           <div className="flex items-start gap-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-300">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#4ECBA8]/15 text-[#8DF4D6]">
                               <Lock className="h-5 w-5" />
                             </div>
                             <div className="min-w-0">
                               <h3 className="font-display text-sm font-bold leading-snug">
-                                Showing {gatedResults.unlocked.length} of {gatedResults.totalAvailable.toLocaleString()} Probate Properties ({gatedResults.perCountyLimit}/county cap across {gatedResults.countiesRepresented} counties)
+                                {isNationalBrowse
+                                  ? `Showing ${gatedResults.unlocked.length} preview parcels (${headerCounts.availableToUser.toLocaleString()} unlocked at ${gatedResults.perCountyLimit}/county)`
+                                  : `Showing ${gatedResults.unlocked.length} of ${gatedResults.totalAvailable.toLocaleString()} Probate Properties (${gatedResults.perCountyLimit}/county cap)`}
                               </h3>
                               <p className="mt-1 text-xs text-slate-300 leading-relaxed">
-                                <span className="font-mono font-bold text-[#5EEAD4]">
-                                  Missing out on {gatedResults.lockedCount.toLocaleString()} High-Equity Leads in {activeMarketLabel}.
+                                <span className="font-mono font-bold text-[#8DF4D6]">
+                                  {(isNationalBrowse
+                                    ? Math.max(0, gatedResults.totalAvailable - headerCounts.availableToUser)
+                                    : gatedResults.lockedCount
+                                  ).toLocaleString()}{' '}
+                                  additional leads locked in {activeMarketLabel}.
                                 </span>{' '}
-                                Start your 7-Day Free Trial or upgrade to Prob8 Pro ($79/mo) to unlock 100% of every US county on both Map &amp; List, AI underwriting briefs, and instant Skip Tracing.
+                                Start your 7-Day Free Trial or upgrade to Prob8 Pro ($79/mo) to unlock 100% of all 3,143 US counties on both Map &amp; List, AI underwriting briefs, and instant Skip Tracing.
                               </p>
                             </div>
                           </div>
@@ -2091,16 +2545,16 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => handleCheckoutPlan('pro', true)}
-                              className="flex-1 h-10 rounded-xl bg-[#0F766E] px-4 text-xs font-semibold text-white hover:bg-[#0D625B] whitespace-nowrap"
+                              className="flex-1 h-10 rounded-xl bg-[#4ECBA8] px-4 text-xs font-bold text-[#050911] hover:bg-[#8DF4D6] whitespace-nowrap"
                             >
                               Start 7-Day Free Trial
                             </button>
                             <button
                               type="button"
                               onClick={() => setShowAccountModal(true)}
-                              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/25 px-4 text-xs font-semibold text-white hover:bg-white/10 whitespace-nowrap"
+                              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#172A46] bg-[#0E1B2E] px-4 text-xs font-semibold text-white hover:border-[#4ECBA8] whitespace-nowrap"
                             >
-                              <Sparkles className="h-3.5 w-3.5 text-[#5EEAD4]" />
+                              <Sparkles className="h-3.5 w-3.5 text-[#8DF4D6]" />
                               Prob8 Pro ($79/mo)
                             </button>
                           </div>
@@ -2128,14 +2582,73 @@ export default function App() {
           {activeView === 'pipeline' && (
             <PipelineView
               deals={workspace.pipelineDeals}
+              partnerPortfolios={partnerPortfolios}
               subscriptionTier={workspace.profile.subscriptionTier}
               onSelectProperty={(p) => setDossierPropertyId(p.id)}
+              onOpenMarketResearch={(p) => {
+                setMarketResearchPropertyId(p.id);
+                setActiveView('market_research');
+              }}
               onUpdateStage={handleUpdateDealStage}
+              onArchiveDeal={handleArchiveDeal}
               onRemoveDeal={handleRemoveDeal}
               onPromoteToPortfolio={handlePromoteToPortfolio}
+              onAddPartnerToDeal={handleAddPartnerToDeal}
+              onAssignPartnerPortfolio={handleAssignPartnerPortfolio}
               onGoToDiscover={() => setActiveView('discover')}
               onOpenUpgradeModal={() => setShowAccountModal(true)}
             />
+          )}
+
+          {activeView === 'partner_portfolios' && (
+            <ErrorBoundary fallbackTitle="Partner Portfolios Error">
+              <Suspense fallback={<ViewLoadingFallback />}>
+                <PartnerPortfoliosView
+                  myHandle={myPartnerHandle}
+                  portfolios={partnerPortfolios}
+                  deals={workspace.pipelineDeals}
+                  onCreatePortfolio={handleCreatePartnerPortfolio}
+                  onAddPortfolioMember={handleAddPortfolioMember}
+                  onUpdateDealStage={handleUpdateDealStage}
+                  onArchiveDeal={handleArchiveDeal}
+                  onRemoveDeal={handleRemoveDeal}
+                  onSelectProperty={(p) => setDossierPropertyId(p.id)}
+                  onOpenMarketResearch={(p) => {
+                    setMarketResearchPropertyId(p.id);
+                    setActiveView('market_research');
+                  }}
+                  onGoToPipeline={() => setActiveView('pipeline')}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          )}
+
+          {activeView === 'market_research' && marketResearchProperty && (
+            <ErrorBoundary fallbackTitle="Market Research Error">
+              <Suspense fallback={<ViewLoadingFallback />}>
+                <MarketResearchView
+                  property={marketResearchProperty}
+                  isSaved={savedPropertyIds.has(marketResearchProperty.id)}
+                  onBack={() => setActiveView('discover')}
+                  onOpenDossier={(p) => setDossierPropertyId(p.id)}
+                  onSaveToPipeline={(p) => handleSaveToPipeline(p)}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          )}
+
+          {activeView === 'integrations' && (
+            <ErrorBoundary fallbackTitle="Integrations Hub Error">
+              <Suspense fallback={<ViewLoadingFallback />}>
+                <IntegrationsView
+                  profile={workspace.profile}
+                  integrationRequests={integrationRequests}
+                  onUpdateProfile={handleUpdateProfile}
+                  onSubmitIntegrationRequest={handleSubmitIntegrationRequest}
+                  onUpvoteIntegrationRequest={handleUpvoteIntegrationRequest}
+                />
+              </Suspense>
+            </ErrorBoundary>
           )}
 
           {activeView === 'people' && (
@@ -2244,6 +2757,8 @@ export default function App() {
                   users={registeredUsers}
                   promoCodes={promoCodes}
                   affiliates={affiliates}
+                  stagedBatches={stagedBatches}
+                  integrationRequests={integrationRequests}
                   customIntegrations={customIntegrations}
                   paymentSettings={paymentSettings}
                   ledgerTransactions={ledgerTransactions}
@@ -2254,6 +2769,9 @@ export default function App() {
                   onCreatePromoCode={handleCreatePromoCode}
                   onTogglePromoActive={handleTogglePromoActive}
                   onMarkAffiliatePaid={handleMarkAffiliatePaid}
+                  onGenerateStagedAffiliateBatch={handleGenerateStagedAffiliateBatch}
+                  onApproveStagedAffiliateBatch={handleApproveStagedAffiliateBatch}
+                  onUpdateIntegrationRequestStatus={handleUpdateIntegrationRequestStatus}
                   onAddCustomIntegration={handleAddCustomIntegration}
                   onToggleCustomIntegration={handleToggleCustomIntegration}
                   onUpdateCustomIntegrationStatus={handleUpdateCustomIntegrationStatus}
@@ -2303,6 +2821,11 @@ export default function App() {
                   setFocusedPersonId(personId);
                   setActiveView('people');
                 }}
+                onOpenMarketResearch={(p) => {
+                  setDossierPropertyId(null);
+                  setMarketResearchPropertyId(p.id);
+                  setActiveView('market_research');
+                }}
                 onOpenUpgradeModal={() => setShowAccountModal(true)}
               />
             </Suspense>
@@ -2325,16 +2848,5 @@ export default function App() {
       </div>
   );
 
-  return HAS_GOOGLE_MAPS_KEY ? (
-    <APIProvider
-      apiKey={GOOGLE_MAPS_API_KEY}
-      language="en"
-      region="US"
-      libraries={['places', 'marker', 'streetView', 'geocoding']}
-    >
-      {appShell}
-    </APIProvider>
-  ) : (
-    appShell
-  );
+  return appShell;
 }

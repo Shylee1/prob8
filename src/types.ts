@@ -9,7 +9,7 @@ export type PropertyType =
   | 'Land'
   | 'Commercial';
 
-export type PropertyStatus = 'active' | 'auction' | 'purged_sold';
+export type PropertyStatus = 'active' | 'auction' | 'purged_sold' | 'no_longer_available';
 
 export type PipelineStage =
   | 'New Probate Lead'
@@ -112,6 +112,7 @@ export interface UserProfile {
   id: string;
   email: string;
   fullName: string;
+  partnerHandle?: string;
   subscriptionTier: SubscriptionTier;
   trialEndsAt?: string;
   isAdmin: boolean;
@@ -129,6 +130,7 @@ export interface RegisteredUserRecord {
   id: string;
   email: string;
   fullName: string;
+  partnerHandle?: string;
   signedUpAt: string;
   subscriptionTier: SubscriptionTier;
   isAdmin: boolean;
@@ -138,7 +140,6 @@ export interface RegisteredUserRecord {
 }
 
 export type PaymentProcessorId =
-  | 'lemonsqueezy'
   | 'paddle'
   | 'square'
   | 'authorizenet'
@@ -197,70 +198,6 @@ export interface SupportTicket {
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
-}
-
-export interface LemonSqueezyStoreSummary {
-  id: string;
-  name: string;
-  slug: string;
-  domain: string;
-  url: string;
-  currency: string;
-  plan: string;
-  countryNicename: string;
-}
-
-export interface LemonSqueezyOrderSummary {
-  id: string;
-  orderNumber: number;
-  userName: string;
-  userEmail: string;
-  productName: string;
-  variantName: string;
-  totalUsd: number;
-  totalFormatted: string;
-  refunded: boolean;
-  refundedAmountUsd: number;
-  refundedAt?: string;
-  status: string;
-  statusFormatted: string;
-  testMode: boolean;
-  receiptUrl?: string;
-  createdAt: string;
-}
-
-export interface LemonSqueezySubscriptionSummary {
-  id: string;
-  storeId: string;
-  orderId: string;
-  userName: string;
-  userEmail: string;
-  productName: string;
-  variantName: string;
-  status: string;
-  statusFormatted: string;
-  renewsAt?: string;
-  endsAt?: string;
-  trialEndsAt?: string;
-  testMode: boolean;
-  cancelled: boolean;
-  updatePaymentMethodUrl?: string;
-  customerPortalUrl?: string;
-  createdAt: string;
-}
-
-export interface LemonSqueezyOverviewResponse {
-  configured: boolean;
-  mode: 'test' | 'live' | 'unconfigured';
-  account?: {
-    id: string;
-    name: string;
-    email?: string;
-  };
-  stores: LemonSqueezyStoreSummary[];
-  orders: LemonSqueezyOrderSummary[];
-  subscriptions: LemonSqueezySubscriptionSummary[];
-  error?: string;
 }
 
 export interface CustomIntegration {
@@ -336,6 +273,39 @@ export interface AffiliateReferral {
   monthlyPayoutUsd: number;
   totalPaidUsd: number;
   payoutHistory: AffiliatePayoutRecord[];
+}
+
+export interface StagedAffiliateBatchItem {
+  affiliateId: string;
+  partnerName: string;
+  partnerEmail: string;
+  referralCode: string;
+  method: 'PayPal' | 'ACH Bank Transfer';
+  payoutDestination: string;
+  taxFormReady: boolean;
+  conversions: number;
+  amountUsd: number;
+}
+
+export interface StagedAffiliateBatch {
+  id: string;
+  periodLabel: string;
+  createdAt: string;
+  status: 'awaiting_approval' | 'approved_disbursed';
+  approvedAt?: string;
+  totalUsd: number;
+  items: StagedAffiliateBatchItem[];
+}
+
+export interface IntegrationRequest {
+  id: string;
+  toolName: string;
+  category: string;
+  useCase: string;
+  requestedByEmail: string;
+  votes: number;
+  status: 'submitted' | 'under_review' | 'building' | 'live';
+  createdAt: string;
 }
 
 export interface BuyBoxFilters {
@@ -431,6 +401,9 @@ export interface ComparableSale {
 export interface AuctionData {
   auctionType: 'Sheriff Sale' | 'Probate Court Overbid' | 'Online County Auction';
   auctionPortalName: string;
+  portalUrl?: string;
+  registrationUrl?: string;
+  saleScheduleNote?: string;
   startsAt: string;
   endsAt: string;
   openingBid: number;
@@ -441,8 +414,16 @@ export interface AuctionData {
   bidCount: number;
   registrationOpen: boolean;
   isRegistered?: boolean;
+  isVerifiedLivePortal?: boolean;
   rulesSummary: string;
   lastPolledAt: string;
+}
+
+export interface CourtClerkNote {
+  id: string;
+  date: string;
+  author: string;
+  note: string;
 }
 
 export interface PropertyRecord {
@@ -490,6 +471,7 @@ export interface PropertyRecord {
   comps: ComparableSale[];
   auctionData?: AuctionData;
   isWatchedAuction?: boolean;
+  courtClerkNotes?: CourtClerkNote[];
   lastSyncedAt: string;
 }
 
@@ -525,6 +507,25 @@ export interface PropertyPersonLink {
   relationshipType: PersonRole | string;
 }
 
+export interface DealPartnerShare {
+  id: string;
+  handle: string;
+  fullName: string;
+  role: 'co_owner' | 'capital_partner' | 'acquisitions' | 'view_only';
+  addedAt: string;
+}
+
+export interface PartnerPortfolio {
+  id: string;
+  name: string;
+  description: string;
+  ownerHandle: string;
+  members: DealPartnerShare[];
+  defaultEquitySplitPct: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PipelineDeal {
   id: string;
   userId: string;
@@ -540,6 +541,14 @@ export interface PipelineDeal {
   taskTitle?: string;
   notes: string;
   property: PropertyRecord;
+  isNoLongerAvailable?: boolean;
+  unavailableReason?: string;
+  unavailableDetectedAt?: string;
+  isArchived?: boolean;
+  reenteredProbateAt?: string;
+  partners?: DealPartnerShare[];
+  partnerPortfolioId?: string;
+  lastPartnerUpdatedBy?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -616,6 +625,14 @@ export interface CountyResource {
     phone: string;
     portalUrl: string;
     millageSummary: string;
+  };
+  sheriffSale: {
+    officeName: string;
+    portalUrl: string;
+    registrationUrl: string;
+    statutorySchedule: string;
+    typicalSaleDuration: string;
+    registrationRequirement: string;
   };
   stateProbateRules: {
     administrationTypes: string;

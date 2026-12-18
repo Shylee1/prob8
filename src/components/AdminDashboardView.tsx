@@ -23,7 +23,6 @@ import {
   Send,
   ShieldCheck,
   Smartphone,
-  Store,
   Tag,
   Trash2,
   TrendingUp,
@@ -34,12 +33,13 @@ import {
 import type {
   AffiliateReferral,
   CustomIntegration,
+  IntegrationRequest,
   LedgerTransaction,
-  LemonSqueezyOverviewResponse,
   PaymentProcessorConfig,
   PaymentProcessorId,
   PromoCode,
   RegisteredUserRecord,
+  StagedAffiliateBatch,
   SubscriptionTier,
   SupportTicket,
   SupportTicketCategory,
@@ -76,6 +76,8 @@ interface AdminDashboardViewProps {
   users: RegisteredUserRecord[];
   promoCodes: PromoCode[];
   affiliates: AffiliateReferral[];
+  stagedBatches: StagedAffiliateBatch[];
+  integrationRequests: IntegrationRequest[];
   customIntegrations: CustomIntegration[];
   paymentSettings: PaymentProcessorConfig;
   ledgerTransactions: LedgerTransaction[];
@@ -86,6 +88,9 @@ interface AdminDashboardViewProps {
   onCreatePromoCode: (promo: Omit<PromoCode, 'id' | 'timesUsed'>) => void;
   onTogglePromoActive: (promoId: string) => void;
   onMarkAffiliatePaid: (affiliateId: string) => void;
+  onGenerateStagedAffiliateBatch: () => void;
+  onApproveStagedAffiliateBatch: (batchId: string) => void;
+  onUpdateIntegrationRequestStatus: (id: string, status: IntegrationRequest['status']) => void;
   onAddCustomIntegration: (integration: Omit<CustomIntegration, 'id'>) => void;
   onToggleCustomIntegration: (id: string) => void;
   onUpdateCustomIntegrationStatus: (id: string, statusText: string) => void;
@@ -106,6 +111,10 @@ interface AdminDashboardViewProps {
   }) => Promise<{ ok: boolean; message: string }>;
 }
 
+function SparklesIconFallback() {
+  return <Plug className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />;
+}
+
 function downloadTextFile(filename: string, content: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
@@ -121,6 +130,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   users,
   promoCodes,
   affiliates,
+  stagedBatches,
+  integrationRequests,
   customIntegrations,
   paymentSettings,
   ledgerTransactions,
@@ -131,6 +142,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   onCreatePromoCode,
   onTogglePromoActive,
   onMarkAffiliatePaid,
+  onGenerateStagedAffiliateBatch,
+  onApproveStagedAffiliateBatch,
+  onUpdateIntegrationRequestStatus,
   onAddCustomIntegration,
   onToggleCustomIntegration,
   onUpdateCustomIntegrationStatus,
@@ -190,9 +204,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [downgradeOnRefund, setDowngradeOnRefund] = useState(true);
   const [isProcessingTicket, setIsProcessingTicket] = useState(false);
 
-  // Lemon Squeezy Live Overview State
-  const [lsOverview, setLsOverview] = useState<LemonSqueezyOverviewResponse | null>(null);
-  const [isLoadingLs, setIsLoadingLs] = useState(false);
+  // Refund UI Confirmation State
   const [confirmingRefundKey, setConfirmingRefundKey] = useState<string | null>(null);
   const [refundingKey, setRefundingKey] = useState<string | null>(null);
 
@@ -215,26 +227,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
   };
 
-  const loadLemonSqueezyOverview = async () => {
-    setIsLoadingLs(true);
-    try {
-      const resp = await fetch('/api/admin/lemonsqueezy/overview', {
-        headers: { 'x-prob8-admin-email': adminEmail },
-      });
-      if (resp.ok) {
-        const data = (await resp.json()) as LemonSqueezyOverviewResponse;
-        setLsOverview(data);
-      }
-    } catch {
-      // Leave null if offline
-    } finally {
-      setIsLoadingLs(false);
-    }
-  };
-
   useEffect(() => {
     void loadEnvStatus();
-    void loadLemonSqueezyOverview();
   }, [adminEmail]);
 
   const kpis = useMemo(() => {
@@ -308,7 +302,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         scheduledSlots?: string[];
       };
       setSyncResult(
-        `Scanned ${data.countiesScanned.toLocaleString()} counties · +${data.newFilingsIngested} new filings · ${data.existingPropertiesUpdated ?? 0} existing updated · -${data.soldPropertiesPurged} unavailable purged · ${data.auctionsUpdated} live auctions refreshed (${(data.scheduledSlots ?? ['11:00 AM ET', '3:00 PM ET']).join(' & ')}).`
+        `Scanned ${data.countiesScanned.toLocaleString()} counties · +${data.newFilingsIngested} new filings · ${data.existingPropertiesUpdated ?? 0} existing updated · -${data.soldPropertiesPurged} unavailable purged · ${data.auctionsUpdated} live auctions refreshed (4 US Zones · 11:00 AM & 4:00 PM ET/CT/MT/PT).`
       );
     } finally {
       setIsSyncing(false);
@@ -420,25 +414,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
   };
 
-  const handleCancelLsSubscription = async (subId: string) => {
-    setRefundingKey(`sub-${subId}`);
-    try {
-      const resp = await fetch(`/api/admin/lemonsqueezy/subscriptions/${encodeURIComponent(subId)}/cancel`, {
-        method: 'POST',
-        headers: { 'x-prob8-admin-email': adminEmail },
-      });
-      const data = (await resp.json()) as { ok?: boolean; error?: string; message?: string };
-      if (!resp.ok || !data.ok) {
-        notify(data.error || 'Could not cancel Lemon Squeezy subscription.');
-        return;
-      }
-      notify(data.message || `Cancelled Lemon Squeezy subscription #${subId}.`);
-      await loadLemonSqueezyOverview();
-    } finally {
-      setRefundingKey(null);
-    }
-  };
-
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
     { id: 'overview', label: '1. Overview', icon: <BarChart3 className="h-4 w-4" /> },
     { id: 'financials', label: '2. Financial & Accounting', icon: <DollarSign className="h-4 w-4" /> },
@@ -453,7 +428,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   ];
 
   const chartBars = [
-    { label: 'Pro MRR', value: kpis.mrr, color: '#0F766E' },
+    { label: 'Pro MRR', value: kpis.mrr, color: '#0B6B56' },
     { label: 'Lifetime', value: kpis.lifetimeRev, color: '#4F46E5' },
     { label: 'Net Profit', value: kpis.netProfit, color: '#10B981' },
     { label: 'Proc. Fees', value: kpis.ledgerFees, color: '#F59E0B' },
@@ -467,12 +442,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
+            <ShieldCheck className="h-6 w-6 text-[#0B6B56] dark:text-[#8DF4D6]" />
             Prob8 Executive Admin Command Center
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Locked to Founder <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">busapower07@gmail.com</span> · Processor:{' '}
-            <span className="font-semibold text-[#0F766E] dark:text-emerald-400">
+            Locked to Founder <span className="font-mono font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">busapower07@gmail.com</span> · Processor:{' '}
+            <span className="font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">
               {PAYMENT_PROCESSORS.find((p) => p.id === paymentSettings.activeProcessor)?.name}
             </span>
           </p>
@@ -482,7 +457,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           type="button"
           onClick={() => void handleRunManualSync()}
           disabled={isSyncing}
-          className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0F766E] px-4 text-xs font-semibold text-white hover:bg-[#0D625B]"
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0B6B56] px-4 text-xs font-semibold text-white hover:bg-[#085443]"
         >
           <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} />
           {isSyncing ? 'Syncing 3,143 Counties...' : 'Run County Sync & Purge Now'}
@@ -500,8 +475,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-semibold transition-colors ${
                 active
-                  ? 'bg-slate-900 dark:bg-emerald-600 text-white shadow-sm'
-                  : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  ? 'bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] text-white shadow-sm'
+                  : 'border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
               {tab.icon}
@@ -535,7 +510,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             ].map((card) => (
               <div
                 key={card.label}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-1"
+                className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-4 space-y-1"
               >
                 <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{card.label}</p>
                 <p className="font-mono text-xl font-bold text-slate-900 dark:text-white tabular-nums">
@@ -548,10 +523,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Interactive Fintech SVG Revenue Chart */}
-            <section className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+            <section className="lg:col-span-7 rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+                  <TrendingUp className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
                   Live Revenue, Profit &amp; Commission Distribution
                 </h2>
                 <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
@@ -598,15 +573,15 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
             {/* Tier Distribution & QA Test Credentials */}
             <section className="lg:col-span-5 space-y-4">
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
+              <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-5 space-y-3">
                 <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-indigo-500" />
+                  <Activity className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
                   Account Tier Mix
                 </h2>
                 {[
                   { label: 'Free Tier ($0/mo)', count: kpis.freeCount, color: 'bg-slate-400' },
-                  { label: 'Prob8 Pro ($79/mo)', count: kpis.activePro, color: 'bg-[#0F766E]' },
-                  { label: 'Prob8 Lifetime ($699)', count: kpis.lifetimeCount, color: 'bg-indigo-600' },
+                  { label: 'Prob8 Pro ($79/mo)', count: kpis.activePro, color: 'bg-[#0B6B56]' },
+                  { label: 'Prob8 Lifetime ($699)', count: kpis.lifetimeCount, color: 'bg-[#0B6B56]' },
                 ].map((row) => {
                   const pct = kpis.totalUsers > 0 ? Math.round((row.count / kpis.totalUsers) * 100) : 0;
                   return (
@@ -625,7 +600,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 })}
               </div>
 
-              <div className="rounded-2xl border border-indigo-500/25 bg-indigo-500/5 dark:bg-[#111827] p-5 flex items-center justify-between gap-3">
+              <div className="rounded-2xl border border-[#0B6B56]/25 dark:border-[#4ECBA8]/25 bg-[#F6F9FA] dark:bg-[#08101C] p-5 flex items-center justify-between gap-3">
                 <div>
                   <h3 className="font-display text-xs font-bold text-slate-900 dark:text-white">
                     QA Free Tier Test User
@@ -641,7 +616,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     setCopiedTestCreds(true);
                     setTimeout(() => setCopiedTestCreds(false), 2500);
                   }}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs font-semibold text-slate-800 dark:text-white"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs font-semibold text-slate-800 dark:text-white"
                 >
                   {copiedTestCreds ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
                   {copiedTestCreds ? 'Copied' : 'Copy'}
@@ -656,15 +631,15 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {activeTab === 'financials' && (
         <div className="space-y-6">
           {/* Payment Processor Configuration */}
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+          <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+                  <CreditCard className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
                   Payment Processor Configuration (Merchant-of-Record &amp; Direct Gateways)
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Switch live checkout between Merchant-of-Record (Lemon Squeezy, Paddle) and Direct Merchant Processors (Square, Authorize.Net, PayPal Commerce).
+                  Switch live checkout between Merchant-of-Record (Paddle) and Direct Merchant Processors (Square, Authorize.Net, PayPal Commerce).
                 </p>
               </div>
             </div>
@@ -679,12 +654,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     onClick={() => setProcDraft((d) => ({ ...d, activeProcessor: proc.id as PaymentProcessorId }))}
                     className={`rounded-xl border p-3.5 text-left space-y-1 transition-colors ${
                       selected
-                        ? 'border-[#0F766E] bg-[#0F766E]/10 dark:bg-emerald-950/30'
-                        : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-[#090D16]'
+                        ? 'border-[#0B6B56] bg-[#0B6B56]/10 dark:bg-emerald-950/30'
+                        : 'border-[#E2EBEB] dark:border-[#172A46] hover:bg-slate-50 dark:hover:bg-[#050911]'
                     }`}
                   >
                     <p className="text-xs font-bold text-slate-900 dark:text-white">{proc.name}</p>
-                    <p className="font-mono text-[10px] font-semibold text-[#0F766E] dark:text-emerald-400">
+                    <p className="font-mono text-[10px] font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">
                       {proc.typeLabel}
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
@@ -706,7 +681,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   value={procDraft.merchantAccountId}
                   onChange={(e) => setProcDraft((d) => ({ ...d, merchantAccountId: e.target.value }))}
                   placeholder="e.g. prob8-store-live"
-                  className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono"
+                  className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono"
                 />
               </div>
 
@@ -720,17 +695,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   value={procDraft.webhookSigningSecret}
                   onChange={(e) => setProcDraft((d) => ({ ...d, webhookSigningSecret: e.target.value }))}
                   placeholder="whsec_..."
-                  className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono"
+                  className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono"
                 />
               </div>
 
               <div className="flex items-center gap-2">
-                <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-3 h-10 cursor-pointer">
+                <label className="inline-flex items-center gap-2 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] px-3 h-10 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={procDraft.testMode}
                     onChange={(e) => setProcDraft((d) => ({ ...d, testMode: e.target.checked }))}
-                    className="h-4 w-4 accent-[#0F766E]"
+                    className="h-4 w-4 accent-[#0B6B56]"
                   />
                   <span className="font-semibold">Sandbox Test Mode</span>
                 </label>
@@ -740,7 +715,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     onSavePaymentSettings({ ...procDraft, updatedAt: new Date().toISOString() });
                     notify(`Active payment processor saved: ${procDraft.activeProcessor.toUpperCase()}.`);
                   }}
-                  className="flex-1 h-10 rounded-xl bg-[#0F766E] px-4 font-semibold text-white hover:bg-[#0D625B]"
+                  className="flex-1 h-10 rounded-xl bg-[#0B6B56] px-4 font-semibold text-white hover:bg-[#085443]"
                 >
                   Save Processor
                 </button>
@@ -748,226 +723,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </div>
           </section>
 
-          {/* Lemon Squeezy Store, Orders, Subscriptions & Direct Refunds */}
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Store className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
-                  Lemon Squeezy Merchant Account, Orders &amp; Direct Refunds
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Connected server-side via <code className="font-mono font-semibold">LEMONSQUEEZY_API_KEY</code> so your secret key is never exposed in browser code.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {lsOverview && (
-                  <span
-                    className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] font-bold uppercase ${
-                      !lsOverview.configured
-                        ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                        : lsOverview.mode === 'live'
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-[#0F766E] dark:text-emerald-400'
-                          : 'border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
-                    }`}
-                  >
-                    {!lsOverview.configured
-                      ? 'KEY NEEDED IN ENV'
-                      : lsOverview.mode === 'live'
-                        ? 'LIVE MODE ACTIVE'
-                        : 'TEST MODE KEY ACTIVE'}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void loadLemonSqueezyOverview()}
-                  disabled={isLoadingLs}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${isLoadingLs ? 'animate-spin' : ''}`} />
-                  {isLoadingLs ? 'Syncing...' : 'Refresh Lemon Squeezy'}
-                </button>
-              </div>
-            </div>
-
-            {!lsOverview?.configured ? (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/25 p-4 text-xs text-amber-950 dark:text-amber-200 space-y-1.5">
-                <p className="font-bold">
-                  Server Environment Variable <code className="font-mono">LEMONSQUEEZY_API_KEY</code> Not Set Yet
-                </p>
-                <p className="leading-relaxed">
-                  Add <code className="font-mono font-bold">LEMONSQUEEZY_API_KEY</code> in your hosting/Vercel Secrets or local <code className="font-mono">.env</code> and restart the server. Once set, live Lemon Squeezy stores, orders, subscriptions, and 1-click full refunds run right from this screen. (Until your Lemon Squeezy store finishes KYC activation and flips from Test Mode to Live Mode, keys generated in Test Mode work exclusively with Test Mode orders.)
-                </p>
-              </div>
-            ) : lsOverview.error ? (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-700 dark:text-rose-300">
-                Lemon Squeezy API check: <strong>{lsOverview.error}</strong>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#090D16] p-3">
-                    <p className="text-[11px] text-slate-500">Merchant Account</p>
-                    <p className="font-semibold text-slate-900 dark:text-white">
-                      {lsOverview.account?.name || 'Connected'} {lsOverview.account?.email ? `(${lsOverview.account.email})` : ''}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#090D16] p-3">
-                    <p className="text-[11px] text-slate-500">Stores Connected</p>
-                    <p className="font-semibold text-slate-900 dark:text-white">
-                      {lsOverview.stores.length > 0
-                        ? lsOverview.stores.map((s) => `${s.name} (${s.currency})`).join(', ')
-                        : 'No stores returned yet'}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#090D16] p-3">
-                    <p className="text-[11px] text-slate-500">Orders &amp; Subscriptions</p>
-                    <p className="font-mono font-bold text-[#0F766E] dark:text-emerald-400">
-                      {lsOverview.orders.length} Orders · {lsOverview.subscriptions.length} Subscriptions
-                    </p>
-                  </div>
-                </div>
-
-                {lsOverview.orders.length > 0 && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-200 dark:border-slate-800 text-left text-slate-500 dark:text-slate-400">
-                          <th className="py-2 pr-3">Order #</th>
-                          <th className="py-2 pr-3">Customer</th>
-                          <th className="py-2 pr-3">Product</th>
-                          <th className="py-2 pr-3">Total</th>
-                          <th className="py-2 pr-3">Mode</th>
-                          <th className="py-2 pr-3">Status</th>
-                          <th className="py-2">Refund</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {lsOverview.orders.map((ord) => {
-                          const key = `ls-ord-${ord.id}`;
-                          const confirming = confirmingRefundKey === key;
-                          return (
-                            <tr key={ord.id}>
-                              <td className="py-2.5 pr-3 font-mono font-semibold">#{ord.orderNumber}</td>
-                              <td className="py-2.5 pr-3">{ord.userEmail}</td>
-                              <td className="py-2.5 pr-3">{ord.productName}</td>
-                              <td className="py-2.5 pr-3 font-mono">{ord.totalFormatted}</td>
-                              <td className="py-2.5 pr-3 font-mono text-[11px]">
-                                {ord.testMode ? 'TEST' : 'LIVE'}
-                              </td>
-                              <td className="py-2.5 pr-3 font-mono font-bold uppercase">
-                                {ord.refunded ? 'REFUNDED' : ord.statusFormatted}
-                              </td>
-                              <td className="py-2.5">
-                                {ord.refunded ? (
-                                  <span className="text-[11px] text-slate-400">Refunded</span>
-                                ) : confirming ? (
-                                  <div className="flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      disabled={refundingKey === key}
-                                      onClick={async () => {
-                                        setRefundingKey(key);
-                                        try {
-                                          const res = await onIssueRefund({
-                                            externalOrderId: ord.id,
-                                            userEmail: ord.userEmail,
-                                            amountUsd: ord.totalUsd,
-                                            reason: `Admin refund for Order #${ord.orderNumber}`,
-                                            downgradeToFree: true,
-                                          });
-                                          notify(res.message);
-                                          setConfirmingRefundKey(null);
-                                          await loadLemonSqueezyOverview();
-                                        } finally {
-                                          setRefundingKey(null);
-                                        }
-                                      }}
-                                      className="h-7 rounded-lg bg-rose-600 px-2.5 text-[11px] font-semibold text-white hover:bg-rose-500"
-                                    >
-                                      {refundingKey === key ? 'Refunding...' : 'Confirm Full Refund'}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setConfirmingRefundKey(null)}
-                                      className="h-7 rounded-lg border border-slate-200 dark:border-slate-700 px-2 text-[11px]"
-                                    >
-                                      Cancel
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmingRefundKey(key)}
-                                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-rose-200 dark:border-rose-900 px-2.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                                  >
-                                    <RotateCcw className="h-3 w-3" />
-                                    Issue Refund
-                                  </button>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {lsOverview.subscriptions.length > 0 && (
-                  <div className="border-t border-slate-100 dark:border-slate-800 pt-3 overflow-x-auto">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-                      Lemon Squeezy Subscriptions ({lsOverview.subscriptions.length})
-                    </h3>
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-200 dark:border-slate-800 text-left text-slate-500 dark:text-slate-400">
-                          <th className="py-2 pr-3">Subscriber</th>
-                          <th className="py-2 pr-3">Plan</th>
-                          <th className="py-2 pr-3">Status</th>
-                          <th className="py-2 pr-3">Renews / Ends</th>
-                          <th className="py-2">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {lsOverview.subscriptions.map((sub) => (
-                          <tr key={sub.id}>
-                            <td className="py-2 pr-3">{sub.userEmail}</td>
-                            <td className="py-2 pr-3">{sub.productName}</td>
-                            <td className="py-2 pr-3 font-mono font-bold uppercase">{sub.statusFormatted}</td>
-                            <td className="py-2 pr-3 font-mono">
-                              {sub.renewsAt ? formatDateShort(sub.renewsAt) : sub.endsAt ? formatDateShort(sub.endsAt) : '—'}
-                            </td>
-                            <td className="py-2">
-                              {sub.cancelled ? (
-                                <span className="text-[11px] text-slate-400">Cancelled</span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={refundingKey === `sub-${sub.id}`}
-                                  onClick={() => void handleCancelLsSubscription(sub.id)}
-                                  className="h-7 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                                >
-                                  {refundingKey === `sub-${sub.id}` ? 'Cancelling...' : 'Cancel Subscription'}
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-
           {/* Accounting Exports & Ledger Table */}
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+          <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Wallet className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+                  <Wallet className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
                   Transaction &amp; Accounting Ledger ({ledgerTransactions.length})
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -986,7 +747,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       'text/csv;charset=utf-8'
                     )
                   }
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-slate-800 dark:text-white"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] px-3 text-xs font-semibold text-slate-800 dark:text-white"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Export CSV
@@ -1000,7 +761,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       'application/json'
                     )
                   }
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-slate-800 dark:text-white"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] px-3 text-xs font-semibold text-slate-800 dark:text-white"
                 >
                   <Download className="h-3.5 w-3.5" />
                   QuickBooks JSON
@@ -1014,7 +775,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       'application/json'
                     )
                   }
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-slate-800 dark:text-white"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] px-3 text-xs font-semibold text-slate-800 dark:text-white"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Xero JSON
@@ -1030,7 +791,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-left text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-[#E2EBEB] dark:border-[#172A46] text-left text-slate-500 dark:text-slate-400">
                       <th className="py-2.5 pr-4">Date</th>
                       <th className="py-2.5 pr-4">User</th>
                       <th className="py-2.5 pr-4">Plan</th>
@@ -1056,7 +817,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           <td className="py-2.5 pr-4">{t.promoCode || '—'}</td>
                           <td className="py-2.5 pr-4">{formatCurrency(t.grossUsd)}</td>
                           <td className="py-2.5 pr-4 text-rose-500">{formatCurrency(t.feeUsd)}</td>
-                          <td className="py-2.5 pr-4 font-bold text-[#0F766E] dark:text-emerald-400">
+                          <td className="py-2.5 pr-4 font-bold text-[#0B6B56] dark:text-[#8DF4D6]">
                             {formatCurrency(t.netUsd)}
                           </td>
                           <td
@@ -1097,7 +858,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => setConfirmingRefundKey(null)}
-                                    className="h-7 rounded-lg border border-slate-200 dark:border-slate-700 px-2 text-[11px]"
+                                    className="h-7 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] px-2 text-[11px]"
                                   >
                                     Cancel
                                   </button>
@@ -1129,11 +890,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
       {/* PAGE 3: USER MANAGEMENT */}
       {activeTab === 'users' && (
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+        <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Users className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+                <Users className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
                 User Directory, 1-Click Free Lifetime Grants &amp; Security Controls ({users.length})
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1146,7 +907,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 aria-label="Filter users by tier or status"
                 value={tierFilter}
                 onChange={(e) => setTierFilter(e.target.value as typeof tierFilter)}
-                className="h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 text-xs font-semibold"
+                className="h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 text-xs font-semibold"
               >
                 <option value="all">All Accounts</option>
                 <option value="free">Free Tier ($0/mo)</option>
@@ -1162,7 +923,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   placeholder="Search user email or name..."
-                  className="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] pl-9 pr-3 text-xs text-slate-900 dark:text-white"
+                  className="w-full h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] pl-9 pr-3 text-xs text-slate-900 dark:text-white"
                 />
               </div>
             </div>
@@ -1171,7 +932,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-left text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-[#E2EBEB] dark:border-[#172A46] text-left text-slate-500 dark:text-slate-400">
                   <th className="py-2.5 pr-4">User</th>
                   <th className="py-2.5 pr-4">Sign-Up</th>
                   <th className="py-2.5 pr-4">Current Plan</th>
@@ -1190,7 +951,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         <p className="font-semibold text-slate-900 dark:text-white">
                           {u.fullName}
                           {isFounder && (
-                            <span className="ml-2 font-mono text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                            <span className="ml-2 font-mono text-[10px] font-bold text-[#0B6B56] dark:text-[#8DF4D6]">
                               [FOUNDER ADMIN]
                             </span>
                           )}
@@ -1205,7 +966,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       <td className="py-3 pr-4 text-slate-600 dark:text-slate-300">
                         {formatDateShort(u.signedUpAt)}
                       </td>
-                      <td className="py-3 pr-4 font-mono font-semibold text-[#0F766E] dark:text-emerald-400">
+                      <td className="py-3 pr-4 font-mono font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">
                         {formatTierLabel(u.subscriptionTier)}
                       </td>
                       <td className="py-3 pr-4">
@@ -1216,7 +977,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             aria-label={`Access tier for ${u.email}`}
                             value={u.subscriptionTier}
                             onChange={(e) => onChangeUserTier(u.id, e.target.value as SubscriptionTier)}
-                            className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 text-xs font-semibold"
+                            className="h-8 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 text-xs font-semibold"
                           >
                             <option value="free">Free Tier ($0/mo)</option>
                             <option value="pro">Prob8 Pro ($79/mo)</option>
@@ -1239,8 +1000,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               }}
                               className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 font-semibold ${
                                 isLifetime
-                                  ? 'bg-indigo-600 text-white'
-                                  : 'border border-indigo-300 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/30'
+                                  ? 'bg-[#0B6B56] text-white'
+                                  : 'border border-[#E2EBEB] dark:border-[#172A46] text-[#0B6B56] dark:text-[#8DF4D6] hover:bg-[#E8FAF4] dark:hover:bg-[#0E1B2E]'
                               }`}
                             >
                               <Gift className="h-3.5 w-3.5" />
@@ -1253,7 +1014,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                 onTriggerPasswordReset(u.id);
                                 notify(`Password reset flagged for ${u.email} on next login.`);
                               }}
-                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] px-2.5 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
                               {u.forcePasswordChange ? 'Reset Pending' : 'Reset Password'}
@@ -1264,7 +1025,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               onClick={() => onToggleUserStatus(u.id)}
                               className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 font-semibold ${
                                 suspended
-                                  ? 'bg-emerald-500/15 text-[#0F766E] dark:text-emerald-400'
+                                  ? 'bg-emerald-500/15 text-[#0B6B56] dark:text-[#8DF4D6]'
                                   : 'border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
                               }`}
                             >
@@ -1287,10 +1048,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {activeTab === 'affiliates' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left: Affiliate Directory */}
-          <section className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+          <section className="lg:col-span-5 rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
             <div>
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Link2 className="h-4 w-4 text-indigo-500" />
+                <Link2 className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
                 Affiliate Partners ({affiliates.length})
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1308,15 +1069,15 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     onClick={() => setSelectedAffiliateId(aff.id)}
                     className={`w-full rounded-xl border p-3.5 text-left transition-colors space-y-1 ${
                       selected
-                        ? 'border-[#0F766E] bg-[#0F766E]/10 dark:bg-emerald-950/25'
-                        : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-[#090D16]'
+                        ? 'border-[#0B6B56] bg-[#0B6B56]/10 dark:bg-emerald-950/25'
+                        : 'border-[#E2EBEB] dark:border-[#172A46] hover:bg-slate-50 dark:hover:bg-[#050911]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
                         {aff.partnerName} ({aff.stateOfResidence})
                       </span>
-                      <span className="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400 shrink-0">
+                      <span className="font-mono text-xs font-bold text-[#0B6B56] dark:text-[#8DF4D6] shrink-0">
                         {formatCurrency(aff.commissionsOwedUsd)} owed
                       </span>
                     </div>
@@ -1334,14 +1095,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           </section>
 
           {/* Right: Affiliate Dossier Inspector */}
-          <section className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-5">
+          <section className="lg:col-span-7 rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-5">
             {!selectedAffiliate ? (
               <p className="text-xs text-slate-500">Select an affiliate partner to inspect their dossier.</p>
             ) : (
               <>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <span className="font-mono text-[11px] font-bold uppercase text-emerald-600 dark:text-emerald-400">
+                    <span className="font-mono text-[11px] font-bold uppercase text-emerald-600 dark:text-[#8DF4D6]">
                       Affiliate Dossier · {selectedAffiliate.stateOfResidence} Jurisdiction
                     </span>
                     <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
@@ -1362,7 +1123,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         setCopiedCode(selectedAffiliate.referralCode);
                         setTimeout(() => setCopiedCode(null), 2000);
                       }}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] px-3 text-xs font-semibold"
                     >
                       {copiedCode === selectedAffiliate.referralCode ? (
                         <Check className="h-3.5 w-3.5 text-emerald-500" />
@@ -1381,7 +1142,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           `Marked ${formatCurrency(selectedAffiliate.commissionsOwedUsd)} paid to ${selectedAffiliate.partnerEmail}.`
                         );
                       }}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0F766E] px-3.5 text-xs font-semibold text-white hover:bg-[#0D625B] disabled:opacity-45"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B6B56] px-3.5 text-xs font-semibold text-white hover:bg-[#085443] disabled:opacity-45"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Mark Paid ({formatCurrency(selectedAffiliate.commissionsOwedUsd)})
@@ -1390,25 +1151,25 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+                  <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-3">
                     <p className="text-[11px] text-slate-500">Tax Form</p>
                     <p className="font-mono font-bold text-slate-900 dark:text-white">
                       {selectedAffiliate.taxFormType} ({selectedAffiliate.signedTaxForm ? 'Signed' : 'Pending'})
                     </p>
                   </div>
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+                  <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-3">
                     <p className="text-[11px] text-slate-500">FTC 16 CFR Part 255</p>
-                    <p className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    <p className="font-mono font-bold text-emerald-600 dark:text-[#8DF4D6]">
                       {selectedAffiliate.signedFtcDisclosure ? 'Certified' : 'Pending'}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+                  <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-3">
                     <p className="text-[11px] text-slate-500">Payout Route</p>
                     <p className="font-semibold text-slate-900 dark:text-white truncate">
                       {selectedAffiliate.payoutMethod}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+                  <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-3">
                     <p className="text-[11px] text-slate-500">Total Paid</p>
                     <p className="font-mono font-bold text-slate-900 dark:text-white">
                       {formatCurrency(selectedAffiliate.totalPaidUsd)}
@@ -1416,9 +1177,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#090D16] p-4 space-y-2 text-xs">
+                <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50/70 dark:bg-[#050911] p-4 space-y-2 text-xs">
                   <p className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <FileCheck2 className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+                    <FileCheck2 className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
                     Executed Agreement Signature: &ldquo;{selectedAffiliate.signedFullName}&rdquo; ·{' '}
                     {formatDateShort(selectedAffiliate.signedAt)}
                   </p>
@@ -1428,7 +1189,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       ? 'Meets $50 threshold'
                       : 'Under $50 threshold (can still be paid manually)'}
                   </p>
-                  <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-3 font-mono text-[10px] text-slate-600 dark:text-slate-300">
+                  <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-3 font-mono text-[10px] text-slate-600 dark:text-slate-300">
                     {buildStateLocalizedAffiliateAgreement({
                       partnerName: selectedAffiliate.partnerName,
                       stateOfResidence: selectedAffiliate.stateOfResidence,
@@ -1452,7 +1213,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           <span>
                             {formatDateShort(p.paidAt)} · {p.method} · {p.referenceNote}
                           </span>
-                          <span className="font-mono font-bold text-[#0F766E] dark:text-emerald-400">
+                          <span className="font-mono font-bold text-[#0B6B56] dark:text-[#8DF4D6]">
                             {formatCurrency(p.amountUsd)}
                           </span>
                         </li>
@@ -1463,6 +1224,102 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </>
             )}
           </section>
+
+          {/* Automated Monthly Affiliate Ledger Staging Queue (Awaiting Founder Approval) */}
+          <section className="lg:col-span-12 rounded-2xl border border-[#0B6B56]/30 dark:border-[#4ECBA8]/30 bg-white dark:bg-[#08101C] p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Wallet className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
+                  Automated Monthly Affiliate Payout Queue ({stagedBatches.length})
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Commissions stage cleanly every month for 1-click Founder Admin verification &amp; disbursement—zero unapproved automatic withdrawals.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onGenerateStagedAffiliateBatch();
+                  notify('Generated new monthly affiliate payout staging batch for review.');
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Stage Monthly Payout Batch
+              </button>
+            </div>
+
+            {stagedBatches.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No staged payout batches yet. Click &ldquo;Stage Monthly Payout Batch&rdquo; when partner commissions accrue above $50.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {stagedBatches.map((batch) => (
+                  <div
+                    key={batch.id}
+                    className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50/60 dark:bg-[#050911] p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900 dark:text-white">
+                          {batch.periodLabel} · {batch.items.length} Affiliate{batch.items.length === 1 ? '' : 's'}
+                        </p>
+                        <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          Batch Total: {formatCurrency(batch.totalUsd)} · Status:{' '}
+                          <span
+                            className={
+                              batch.status === 'approved_disbursed'
+                                ? 'font-bold text-emerald-600 dark:text-[#8DF4D6]'
+                                : 'font-bold text-amber-600 dark:text-amber-400'
+                            }
+                          >
+                            {batch.status === 'approved_disbursed'
+                              ? `Approved & Disbursed (${formatDateShort(batch.approvedAt || batch.createdAt)})`
+                              : 'Awaiting Founder Approval'}
+                          </span>
+                        </p>
+                      </div>
+                      {batch.status === 'awaiting_approval' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onApproveStagedAffiliateBatch(batch.id);
+                            notify(`Approved & disbursed ${formatCurrency(batch.totalUsd)} for ${batch.periodLabel}.`);
+                          }}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B6B56] px-4 text-xs font-semibold text-white hover:bg-[#085443]"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Approve &amp; Disburse ({formatCurrency(batch.totalUsd)})
+                        </button>
+                      )}
+                    </div>
+                    {batch.items.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-[11px]">
+                        {batch.items.map((item) => (
+                          <div
+                            key={item.affiliateId}
+                            className="rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] px-3 py-2 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-900 dark:text-white truncate">{item.partnerName}</p>
+                              <p className="font-mono text-slate-500 truncate">
+                                {item.method} · Tax {item.taxFormReady ? 'OK' : 'Pending'}
+                              </p>
+                            </div>
+                            <span className="font-mono font-bold text-[#0B6B56] dark:text-[#8DF4D6]">
+                              {formatCurrency(item.amountUsd)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       )}
 
@@ -1471,10 +1328,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Promo Code Engine */}
-            <section className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+            <section className="lg:col-span-5 rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
               <div>
                 <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Tag className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+                  <Tag className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
                   Promo Code Engine ({promoCodes.length})
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1493,7 +1350,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     value={newPromoCode}
                     onChange={(e) => setNewPromoCode(e.target.value)}
                     placeholder="e.g. PROBATE50"
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono uppercase"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono uppercase"
                   />
                 </div>
                 <div>
@@ -1507,7 +1364,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     max={100}
                     value={discountPct}
                     onChange={(e) => setDiscountPct(Number(e.target.value))}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                   />
                 </div>
                 <div>
@@ -1520,7 +1377,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     min={0}
                     value={trialDays}
                     onChange={(e) => setTrialDays(Number(e.target.value))}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                   />
                 </div>
                 <div>
@@ -1533,7 +1390,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     min={1}
                     value={usageLimit}
                     onChange={(e) => setUsageLimit(Number(e.target.value))}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                   />
                 </div>
                 <div>
@@ -1545,13 +1402,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     type="date"
                     value={expiresAt}
                     onChange={(e) => setExpiresAt(e.target.value)}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5"
                   />
                 </div>
                 <div className="flex items-end">
                   <button
                     type="submit"
-                    className="w-full inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-slate-900 dark:bg-emerald-600 px-3 font-semibold text-white"
+                    className="w-full inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-3 font-semibold text-white"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Create Promo
@@ -1576,7 +1433,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         onClick={() => onTogglePromoActive(pc.id)}
                         className={`rounded-lg px-2.5 py-1 font-semibold ${
                           pc.isActive
-                            ? 'bg-emerald-500/15 text-[#0F766E] dark:text-emerald-400'
+                            ? 'bg-emerald-500/15 text-[#0B6B56] dark:text-[#8DF4D6]'
                             : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
                         }`}
                       >
@@ -1589,10 +1446,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </section>
 
             {/* Universal Custom Integration & Webhook Builder */}
-            <section className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+            <section className="lg:col-span-7 rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
               <div>
                 <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Plug className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+                  <Plug className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
                   Universal Custom Integration &amp; Webhook Builder ({customIntegrations.length})
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1612,7 +1469,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     value={intName}
                     onChange={(e) => setIntName(e.target.value)}
                     placeholder="e.g. QuickBooks / Make / Zapier Sync"
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5"
                   />
                 </div>
                 <div>
@@ -1624,7 +1481,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     type="text"
                     value={intCategory}
                     onChange={(e) => setIntCategory(e.target.value)}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -1638,7 +1495,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     value={intUrl}
                     onChange={(e) => setIntUrl(e.target.value)}
                     placeholder="https://hooks.zapier.com/hooks/catch/..."
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                   />
                 </div>
                 <div>
@@ -1649,7 +1506,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     id="int-trigger"
                     value={intEvent}
                     onChange={(e) => setIntEvent(e.target.value as CustomIntegration['triggerEvent'])}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-semibold"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-semibold"
                   >
                     <option value="all_events">All Events</option>
                     <option value="pro_signup">Prob8 Pro ($79/mo) Signup</option>
@@ -1669,7 +1526,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     value={intAuthHeader}
                     onChange={(e) => setIntAuthHeader(e.target.value)}
                     placeholder="Bearer ..."
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                   />
                 </div>
                 <div>
@@ -1681,7 +1538,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     type="text"
                     value={intMapSource}
                     onChange={(e) => setIntMapSource(e.target.value)}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                   />
                 </div>
                 <div>
@@ -1693,12 +1550,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     type="text"
                     value={intMapTarget}
                     onChange={(e) => setIntMapTarget(e.target.value)}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="sm:col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] px-4 font-semibold text-white hover:bg-[#0D625B]"
+                  className="sm:col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0B6B56] px-4 font-semibold text-white hover:bg-[#085443]"
                 >
                   <Plus className="h-4 w-4" />
                   Add Custom Integration / Webhook
@@ -1717,7 +1574,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           {item.endpointUrl} ({item.triggerEvent})
                         </p>
                         {item.lastStatus && (
-                          <p className="text-[11px] text-[#0F766E] dark:text-emerald-400">{item.lastStatus}</p>
+                          <p className="text-[11px] text-[#0B6B56] dark:text-[#8DF4D6]">{item.lastStatus}</p>
                         )}
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -1725,7 +1582,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           type="button"
                           onClick={() => void handleTestCustomIntegration(item)}
                           disabled={testingIntId === item.id}
-                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 font-semibold"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] px-2.5 font-semibold"
                         >
                           <Send className="h-3 w-3" />
                           {testingIntId === item.id ? 'Testing...' : 'Test Ping'}
@@ -1735,7 +1592,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           onClick={() => onToggleCustomIntegration(item.id)}
                           className={`h-8 rounded-lg px-2.5 font-semibold ${
                             item.enabled
-                              ? 'bg-emerald-500/15 text-[#0F766E] dark:text-emerald-400'
+                              ? 'bg-emerald-500/15 text-[#0B6B56] dark:text-[#8DF4D6]'
                               : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
                           }`}
                         >
@@ -1757,54 +1614,106 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </section>
           </div>
 
-          {/* Environment Auto-Detection (Zero Manual VAPID Inputs) & Google Play Readiness */}
+          {/* User Requested Integrations Queue */}
+          <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
+            <div>
+              <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <SparklesIconFallback />
+                User Requested Integrations Queue ({integrationRequests.length})
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Submitted directly from the in-app Integrations Hub by investors and teams. Update roadmap status live.
+              </p>
+            </div>
+            {integrationRequests.length === 0 ? (
+              <p className="text-xs text-slate-500">No integration requests submitted yet.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                {integrationRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50/60 dark:bg-[#050911] p-4 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-slate-900 dark:text-white">
+                          {req.toolName} · <span className="font-normal text-slate-500">{req.category}</span>
+                        </p>
+                        <p className="font-mono text-[11px] text-slate-500">
+                          Requested by {req.requestedByEmail} · {req.votes} vote{req.votes === 1 ? '' : 's'}
+                        </p>
+                      </div>
+                      <select
+                        aria-label={`Status for integration request ${req.toolName}`}
+                        value={req.status}
+                        onChange={(e) => {
+                          const nextStatus = e.target.value as IntegrationRequest['status'];
+                          onUpdateIntegrationRequestStatus(req.id, nextStatus);
+                          notify(`Updated "${req.toolName}" request to ${nextStatus.replace('_', ' ')}.`);
+                        }}
+                        className="h-8 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] px-2 font-semibold text-xs"
+                      >
+                        <option value="submitted">Submitted</option>
+                        <option value="under_review">Under Review</option>
+                        <option value="building">Building</option>
+                        <option value="live">Live</option>
+                      </select>
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{req.useCase}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Plain-English Built-In Features vs Optional Connections & Mobile Packaging */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+            <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <KeyRound className="h-4 w-4 text-indigo-500" />
-                    Vercel &amp; Supabase Runtime Status ({envPlatform})
+                    <KeyRound className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
+                    System Services &amp; Optional Feeds ({envPlatform})
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    VAPID Web Push &amp; Built-In Skip Trace are auto-managed with zero keys required.
+                    Maps, County CSV import, County Sheriff portals, and notifications run automatically with zero API keys.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void loadEnvStatus()}
                   disabled={isRefreshingEnv}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-emerald-600 px-3 text-xs font-semibold text-white"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-3 text-xs font-semibold text-white"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${isRefreshingEnv ? 'animate-spin' : ''}`} />
                   Refresh
                 </button>
               </div>
               <div className="space-y-2.5">
-                {envVars.map((v) => (
+                {envVars.map((v: { name: string; configured: boolean; statusLabel?: string; purpose: string }) => (
                   <div
                     key={v.name}
-                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#090D16] p-3 flex items-center justify-between gap-3 text-xs"
+                    className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50/70 dark:bg-[#050911] p-3 flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="min-w-0">
-                      <code className="font-mono font-bold text-slate-900 dark:text-white">{v.name}</code>
+                      <span className="font-display font-bold text-slate-900 dark:text-white">{v.name}</span>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">{v.purpose}</p>
                     </div>
                     <span
                       className={`font-mono text-[11px] font-bold shrink-0 ${
-                        v.configured ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                        v.configured ? 'text-emerald-600 dark:text-[#8DF4D6]' : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
-                      {v.configured ? 'ACTIVE' : 'SET IN VERCEL'}
+                      {v.statusLabel || (v.configured ? 'READY' : 'OPTIONAL ADD-ON')}
                     </span>
                   </div>
                 ))}
               </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-3 text-xs">
+            <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-3 text-xs">
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Smartphone className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+                <Smartphone className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
                 Google Play Store &amp; Direct Android APK Checklist
               </h2>
               <ul className="space-y-2 text-slate-600 dark:text-slate-300">
@@ -1822,11 +1731,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {activeTab === 'inbox' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Inbox Queue */}
-          <section className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-4">
+          <section className="lg:col-span-5 rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Inbox className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+                  <Inbox className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
                   Support, Suggestions &amp; Refund Inbox ({filteredTickets.length})
                 </h2>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1840,7 +1749,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 aria-label="Filter inbox by category"
                 value={ticketCatFilter}
                 onChange={(e) => setTicketCatFilter(e.target.value as typeof ticketCatFilter)}
-                className="h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-semibold"
+                className="h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-semibold"
               >
                 <option value="all">All Categories</option>
                 <option value="refund_request">Refund Requests</option>
@@ -1854,7 +1763,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 aria-label="Filter inbox by status"
                 value={ticketStatusFilter}
                 onChange={(e) => setTicketStatusFilter(e.target.value as typeof ticketStatusFilter)}
-                className="h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-semibold"
+                className="h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-semibold"
               >
                 <option value="all">All Statuses</option>
                 <option value="open">Open</option>
@@ -1872,12 +1781,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 value={ticketSearch}
                 onChange={(e) => setTicketSearch(e.target.value)}
                 placeholder="Search user email, subject, order #..."
-                className="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] pl-9 pr-3 text-xs"
+                className="w-full h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] pl-9 pr-3 text-xs"
               />
             </div>
 
             {filteredTickets.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center text-xs text-slate-500">
+              <div className="rounded-xl border border-dashed border-[#E2EBEB] dark:border-[#172A46] p-6 text-center text-xs text-slate-500">
                 No user messages or refund requests match this filter yet.
               </div>
             ) : (
@@ -1891,8 +1800,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       onClick={() => setSelectedTicketId(tkt.id)}
                       className={`w-full rounded-xl border p-3.5 text-left space-y-1 transition-colors ${
                         selected
-                          ? 'border-[#0F766E] bg-[#0F766E]/10 dark:bg-emerald-950/25'
-                          : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-[#090D16]'
+                          ? 'border-[#0B6B56] bg-[#0B6B56]/10 dark:bg-emerald-950/25'
+                          : 'border-[#E2EBEB] dark:border-[#172A46] hover:bg-slate-50 dark:hover:bg-[#050911]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase">
@@ -1900,7 +1809,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           className={`font-bold ${
                             tkt.category === 'refund_request'
                               ? 'text-rose-600 dark:text-rose-400'
-                              : 'text-indigo-600 dark:text-indigo-400'
+                              : 'text-[#0B6B56] dark:text-[#8DF4D6]'
                           }`}
                         >
                           {SUPPORT_CATEGORY_LABELS[tkt.category]}
@@ -1923,7 +1832,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           </section>
 
           {/* Right: Ticket Inspector, Reply & 1-Click Refund Execution */}
-          <section className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-5">
+          <section className="lg:col-span-7 rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-5">
             {!selectedTicket ? (
               <p className="text-xs text-slate-500">
                 Select a message from the inbox queue to review details, reply in-app, or issue a refund.
@@ -1932,7 +1841,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               <>
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
                   <div className="space-y-1">
-                    <span className="font-mono text-[11px] font-bold uppercase text-[#0F766E] dark:text-emerald-400">
+                    <span className="font-mono text-[11px] font-bold uppercase text-[#0B6B56] dark:text-[#8DF4D6]">
                       {SUPPORT_CATEGORY_LABELS[selectedTicket.category]} · {SUPPORT_STATUS_LABELS[selectedTicket.status]}
                     </span>
                     <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
@@ -1944,7 +1853,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#090D16] p-4 text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50/70 dark:bg-[#050911] p-4 text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
                   {selectedTicket.message}
                 </div>
 
@@ -1984,15 +1893,15 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                 htmlFor="admin-refund-order-id"
                                 className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300"
                               >
-                                Lemon Squeezy Order ID (Optional for live API refund)
+                                Order / Receipt Reference (Optional)
                               </label>
                               <input
                                 id="admin-refund-order-id"
                                 type="text"
                                 value={overrideOrderId}
                                 onChange={(e) => setOverrideOrderId(e.target.value)}
-                                placeholder={matchedTxn?.externalOrderId || 'e.g. 42001'}
-                                className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] px-2.5 font-mono text-xs"
+                                placeholder={matchedTxn?.externalOrderId || 'e.g. ORD-42001'}
+                                className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] px-2.5 font-mono text-xs"
                               />
                             </div>
                             <div className="flex items-end">
@@ -2001,7 +1910,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                   type="checkbox"
                                   checked={downgradeOnRefund}
                                   onChange={(e) => setDowngradeOnRefund(e.target.checked)}
-                                  className="h-4 w-4 accent-[#0F766E]"
+                                  className="h-4 w-4 accent-[#0B6B56]"
                                 />
                                 Downgrade account to Free Tier on refund
                               </label>
@@ -2035,7 +1944,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                   if (!replyDraft.trim()) {
                                     setReplyDraft('Your refund has been issued and confirmed.');
                                   }
-                                  await loadLemonSqueezyOverview();
                                 }
                               } finally {
                                 setIsProcessingTicket(false);
@@ -2049,7 +1957,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               : isProcessingTicket
                                 ? 'Issuing Refund...'
                                 : resolvedOrderId
-                                  ? `Issue Lemon Squeezy Refund (#${resolvedOrderId})`
+                                  ? `Approve Refund (#${resolvedOrderId}) & Reconcile Ledger`
                                   : 'Approve Refund & Reconcile Ledger'}
                           </button>
                         </>
@@ -2072,7 +1980,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       value={replyDraft}
                       onChange={(e) => setReplyDraft(e.target.value)}
                       placeholder="Write a clear reply or resolution note for this user..."
-                      className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] p-3 text-xs text-slate-900 dark:text-white"
+                      className="mt-1 w-full rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] p-3 text-xs text-slate-900 dark:text-white"
                     />
                   </div>
 
@@ -2081,7 +1989,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       aria-label="Update ticket status"
                       value={statusDraft}
                       onChange={(e) => setStatusDraft(e.target.value as SupportTicketStatus)}
-                      className="h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-semibold"
+                      className="h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-semibold"
                     >
                       <option value="open">Status: Open</option>
                       <option value="in_review">Status: In Review</option>
@@ -2092,7 +2000,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     <button
                       type="submit"
                       disabled={isProcessingTicket}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F766E] px-5 font-semibold text-white hover:bg-[#0D625B] disabled:opacity-50"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0B6B56] px-5 font-semibold text-white hover:bg-[#085443] disabled:opacity-50"
                     >
                       <Send className="h-3.5 w-3.5" />
                       {isProcessingTicket ? 'Saving...' : 'Save Reply & Status'}

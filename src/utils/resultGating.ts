@@ -1,6 +1,6 @@
 import type { PropertyRecord, SubscriptionTier } from '../types';
 
-export const FREE_RESULTS_PER_COUNTY = 2;
+export const FREE_RESULTS_PER_COUNTY = 10;
 
 export interface GatedSearchResults {
   unlocked: PropertyRecord[];

@@ -7,8 +7,10 @@ import type {
   DocumentRecord,
   EngagementRecord,
   FieldRouteStop,
+  IntegrationRequest,
   LedgerTransaction,
   NotificationPreferences,
+  PartnerPortfolio,
   PaymentProcessorConfig,
   PersonRecord,
   PipelineDeal,
@@ -18,10 +20,12 @@ import type {
   PropertyPersonLink,
   PropertyRecord,
   RegisteredUserRecord,
+  StagedAffiliateBatch,
   SubscriptionTier,
   SupportTicket,
   UserProfile,
 } from '../types';
+import { sanitizeEmail, sanitizeText } from '../utils/sanitizer';
 
 export const FOUNDER_ADMIN_EMAIL = 'busapower07@gmail.com';
 const WORKSPACE_KEY_PREFIX = 'prob8_workspace_v2_';
@@ -33,6 +37,18 @@ const CUSTOM_INTEGRATIONS_KEY = 'prob8_custom_integrations_v2';
 const PAYMENT_SETTINGS_KEY = 'prob8_payment_settings_v2';
 const LEDGER_TRANSACTIONS_KEY = 'prob8_ledger_transactions_v2';
 const SUPPORT_TICKETS_KEY = 'prob8_support_tickets_v1';
+const PARTNER_PORTFOLIOS_KEY = 'prob8_partner_portfolios_v1';
+const INTEGRATION_REQUESTS_KEY = 'prob8_integration_requests_v1';
+const STAGED_AFFILIATE_BATCHES_KEY = 'prob8_staged_affiliate_batches_v1';
+
+export function buildPartnerHandle(fullName: string, email: string, idSuffix = '8'): string {
+  const base = sanitizeText(fullName || email.split('@')[0] || 'investor', 32)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, 14) || 'investor';
+  const suffix = idSuffix.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(-4) || '08';
+  return `@${base}_${suffix}`;
+}
 
 export interface WorkspaceSnapshot {
   profile: UserProfile;
@@ -55,6 +71,7 @@ export function getSeededUsers(): RegisteredUserRecord[] {
     id: 'founder-admin-001',
     email: FOUNDER_ADMIN_EMAIL,
     fullName: 'Prob8 Founder Admin',
+    partnerHandle: '@founder_admin',
     signedUpAt: '2026-10-01T09:00:00.000Z',
     subscriptionTier: 'vip_lifetime',
     isAdmin: true,
@@ -66,6 +83,7 @@ export function getSeededUsers(): RegisteredUserRecord[] {
     id: 'test-user-002',
     email: 'testuser@prob8.app',
     fullName: 'Prob8 Test User (Free Tier)',
+    partnerHandle: '@testinvestor_02',
     signedUpAt: '2026-11-01T12:00:00.000Z',
     subscriptionTier: 'free',
     isAdmin: false,
@@ -151,10 +169,13 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 
 export function createProfileForUser(user: RegisteredUserRecord, referredBy?: string): UserProfile {
   const founderAdmin = isFounderAdminEmail(user.email);
+  const safeEmail = sanitizeEmail(user.email);
+  const safeName = sanitizeText(user.fullName || safeEmail.split('@')[0], 120);
   return {
     id: user.id,
-    email: user.email,
-    fullName: user.fullName,
+    email: safeEmail,
+    fullName: safeName,
+    partnerHandle: user.partnerHandle || buildPartnerHandle(safeName, safeEmail, user.id),
     subscriptionTier: founderAdmin ? 'vip_lifetime' : user.subscriptionTier,
     isAdmin: founderAdmin,
     forcePasswordChange: user.forcePasswordChange,
@@ -166,13 +187,13 @@ export function createProfileForUser(user: RegisteredUserRecord, referredBy?: st
     },
     emailConfig: {
       provider: 'mailto',
-      fromName: user.fullName,
-      fromEmail: user.email,
+      fromName: safeName,
+      fromEmail: safeEmail,
       connected: true,
     },
     notificationPreferences: { ...DEFAULT_NOTIFICATION_PREFERENCES },
     affiliateCode: founderAdmin ? 'FOUNDER8' : `P8${user.id.slice(-5).toUpperCase()}`,
-    referredBy,
+    referredBy: referredBy ? sanitizeText(referredBy, 32) : undefined,
     createdAt: user.signedUpAt,
   };
 }
@@ -330,7 +351,7 @@ export function saveCustomIntegrations(items: CustomIntegration[]): void {
 
 export function loadPaymentSettings(): PaymentProcessorConfig {
   const fallback: PaymentProcessorConfig = {
-    activeProcessor: 'lemonsqueezy',
+    activeProcessor: 'paddle',
     merchantAccountId: 'prob8-store-live',
     webhookSigningSecret: '',
     testMode: true,
@@ -340,7 +361,16 @@ export function loadPaymentSettings(): PaymentProcessorConfig {
   try {
     const raw = window.localStorage.getItem(PAYMENT_SETTINGS_KEY);
     if (!raw) return fallback;
-    return { ...fallback, ...(JSON.parse(raw) as Partial<PaymentProcessorConfig>) };
+    const parsed = JSON.parse(raw) as Partial<PaymentProcessorConfig> & { activeProcessor?: string };
+    const merged: PaymentProcessorConfig = {
+      ...fallback,
+      ...parsed,
+      activeProcessor:
+        parsed.activeProcessor && ['paddle', 'square', 'authorizenet', 'paypal'].includes(parsed.activeProcessor)
+          ? (parsed.activeProcessor as PaymentProcessorConfig['activeProcessor'])
+          : 'paddle',
+    };
+    return merged;
   } catch {
     return fallback;
   }
@@ -391,6 +421,89 @@ export function loadAdminIntegrations(): AdminIntegration[] {
 
 export function saveAdminIntegrations(_items: AdminIntegration[]): void {
   // Deprecated legacy preset integrations replaced by Universal Custom Integration & Webhook Builder
+}
+
+export function loadPartnerPortfolios(): PartnerPortfolio[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(PARTNER_PORTFOLIOS_KEY);
+    return raw ? (JSON.parse(raw) as PartnerPortfolio[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function savePartnerPortfolios(items: PartnerPortfolio[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PARTNER_PORTFOLIOS_KEY, JSON.stringify(items));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadIntegrationRequests(): IntegrationRequest[] {
+  const defaults: IntegrationRequest[] = [
+    {
+      id: 'req-fub-01',
+      toolName: 'Follow Up Boss CRM',
+      category: 'Real Estate CRM',
+      useCase: 'Sync probate lead stages & call activity logs two-way with acquisition reps.',
+      requestedByEmail: 'acquisitions@prob8.app',
+      votes: 14,
+      status: 'under_review',
+      createdAt: '2026-11-18T10:00:00.000Z',
+    },
+    {
+      id: 'req-lob-02',
+      toolName: 'Lob Verified Direct Mail',
+      category: 'Direct Mail Automation',
+      useCase: 'Automatically trigger USPS First Class probate letters on pipeline stage changes.',
+      requestedByEmail: 'acquisitions@prob8.app',
+      votes: 9,
+      status: 'building',
+      createdAt: '2026-11-22T14:30:00.000Z',
+    },
+  ];
+  if (typeof window === 'undefined') return defaults;
+  try {
+    const raw = window.localStorage.getItem(INTEGRATION_REQUESTS_KEY);
+    if (!raw) {
+      window.localStorage.setItem(INTEGRATION_REQUESTS_KEY, JSON.stringify(defaults));
+      return defaults;
+    }
+    return JSON.parse(raw) as IntegrationRequest[];
+  } catch {
+    return defaults;
+  }
+}
+
+export function saveIntegrationRequests(items: IntegrationRequest[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(INTEGRATION_REQUESTS_KEY, JSON.stringify(items));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadStagedAffiliateBatches(): StagedAffiliateBatch[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(STAGED_AFFILIATE_BATCHES_KEY);
+    return raw ? (JSON.parse(raw) as StagedAffiliateBatch[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveStagedAffiliateBatches(batches: StagedAffiliateBatch[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STAGED_AFFILIATE_BATCHES_KEY, JSON.stringify(batches));
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export async function updateUserTierRemote(userId: string, tier: SubscriptionTier): Promise<void> {

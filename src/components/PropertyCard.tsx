@@ -1,5 +1,16 @@
 import React from 'react';
-import { Building2, Compass, Flame, Gavel, MapPin } from 'lucide-react';
+import {
+  AlertTriangle,
+  Briefcase,
+  Building2,
+  Compass,
+  ExternalLink,
+  FileText,
+  Flame,
+  Gavel,
+  MapPin,
+  TrendingUp,
+} from 'lucide-react';
 import type { PropertyRecord } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { resolveSmartPropertyMedia } from '../utils/mediaGallery';
@@ -12,13 +23,15 @@ interface PropertyCardProps {
   isSaved: boolean;
   matchedBuyBoxNames: string[];
   onOpenDossier: (property: PropertyRecord) => void;
+  onOpenMarketResearch: (property: PropertyRecord) => void;
+  onQuickSaveToPipeline?: (property: PropertyRecord) => void;
 }
 
 const BADGE_CLASSES: Record<'emerald' | 'amber' | 'rose' | 'indigo', string> = {
-  emerald: 'bg-emerald-500/12 text-[#0F766E] dark:text-emerald-400 border-emerald-500/25',
+  emerald: 'bg-[#E8FAF4] dark:bg-[#4ECBA8]/15 text-[#0B6B56] dark:text-[#8DF4D6] border-[#0B6B56]/25 dark:border-[#4ECBA8]/30',
   amber: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25',
   rose: 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25',
-  indigo: 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border-indigo-500/25',
+  indigo: 'bg-[#08101C]/10 dark:bg-[#4ECBA8]/20 text-[#08101C] dark:text-[#8DF4D6] border-[#08101C]/20 dark:border-[#4ECBA8]/35',
 };
 
 export const PropertyCard: React.FC<PropertyCardProps> = ({
@@ -27,53 +40,75 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
   isSaved,
   matchedBuyBoxNames,
   onOpenDossier,
+  onOpenMarketResearch,
+  onQuickSaveToPipeline,
 }) => {
   const media = resolveSmartPropertyMedia(property.zillowData.photos, property.redfinData.photos);
   const urgency = getProbateUrgencyBadge(property.filingDate, property.status);
   const motivation = calculateMotivationScore(property);
+  const isUnavailable = property.status === 'no_longer_available' || property.status === 'purged_sold';
+  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    `${property.address}, ${property.city}, ${property.state} ${property.zip}`
+  )}`;
 
   return (
-    <button
-      type="button"
-      onClick={() => onOpenDossier(property)}
-      aria-label={`Open full property dossier for ${property.address}, ${property.city}, ${property.state}`}
-      className={`group w-full text-left rounded-2xl border bg-white dark:bg-[#111827] p-4 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E] ${
+    <article
+      data-agent-entity="property-card"
+      data-property-id={property.id}
+      className={`group w-full rounded-2xl border bg-[#FFFFFF] dark:bg-[#08101C] p-4 transition-all duration-150 ${
         isSelected
-          ? 'border-[#0F766E] ring-2 ring-[#0F766E]/15 shadow-sm'
-          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-sm'
+          ? 'border-[#0B6B56] dark:border-[#4ECBA8] ring-2 ring-[#0B6B56]/15 dark:ring-[#4ECBA8]/20 shadow-sm'
+          : 'border-[#E2EBEB] dark:border-[#172A46] hover:border-[#0B6B56]/50 dark:hover:border-[#4ECBA8]/40 hover:shadow-sm'
       }`}
     >
+      {isUnavailable && (
+        <div className="mb-3 flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-600/15 px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-300">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          NO LONGER AVAILABLE — Removed from active probate docket
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row gap-4">
-        {/* Smart Media Preview (strict >3 photo threshold) */}
-        <div className="relative h-40 sm:h-28 sm:w-36 shrink-0 overflow-hidden rounded-xl bg-slate-900">
-          {media.mode === 'photos' ? (
+        {/* Imagery: Zillow / Redfin listing or front street-level photo, with Satellite fallback */}
+        <button
+          type="button"
+          onClick={() => onOpenDossier(property)}
+          aria-label={`Open full property dossier for ${property.address}`}
+          className="relative h-40 sm:h-28 sm:w-36 shrink-0 overflow-hidden rounded-xl bg-[#050911] text-left focus-visible:outline-2 focus-visible:outline-[#0B6B56]"
+        >
+          {media.mode === 'photos' && media.photos[0] ? (
             <img
               src={media.photos[0]}
-              alt={`${property.address} exterior`}
+              alt={`${property.address} front exterior`}
               referrerPolicy="no-referrer"
               className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
             />
           ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-800 to-slate-900 p-3 text-center text-white">
-              <Compass className="h-5 w-5 text-[#5EEAD4]" />
+            <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#08101C] to-[#050911] p-3 text-center text-white">
+              <Compass className="h-5 w-5 text-[#8DF4D6]" />
               <span className="mt-1.5 text-[11px] font-medium text-slate-200 leading-tight">
-                Live Street View &amp; Satellite
+                19x Satellite Parcel
               </span>
             </div>
           )}
           {property.status === 'auction' && property.auctionData && (
-            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-indigo-600/95 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-[#08101C]/92 border border-[#4ECBA8]/50 px-2 py-0.5 text-[10px] font-bold text-[#8DF4D6] shadow">
               <Gavel className="h-2.5 w-2.5" />
-              Bid {formatCurrency(property.auctionData.currentBid)}
+              {property.auctionData.bidCount > 0
+                ? `Bid ${formatCurrency(property.auctionData.currentBid)}`
+                : `Sheriff Sale · ${property.auctionData.startsAt.slice(0, 10)}`}
             </span>
           )}
-        </div>
+        </button>
 
-        {/* Full-Card Information Hierarchy */}
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <h3 className="font-display text-base font-bold text-slate-900 dark:text-white truncate group-hover:text-[#0F766E] dark:group-hover:text-emerald-400 transition-colors">
+            <button
+              type="button"
+              onClick={() => onOpenDossier(property)}
+              className="min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-[#0B6B56]"
+            >
+              <h3 className="font-display text-base font-bold text-[#08101C] dark:text-white truncate group-hover:text-[#0B6B56] dark:group-hover:text-[#8DF4D6] transition-colors">
                 {property.address}
               </h3>
               <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 truncate">
@@ -82,19 +117,18 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
                   {property.city}, {property.state} {property.zip} · {property.county}
                 </span>
               </p>
-            </div>
+            </button>
             <div className="text-right shrink-0 pl-1">
-              <p className="font-mono text-sm font-bold text-slate-900 dark:text-white tabular-nums">
+              <p className="font-mono text-sm font-bold text-[#08101C] dark:text-white tabular-nums">
                 Est. {formatCurrency(property.avmValue)}
               </p>
-              <p className="font-mono text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums whitespace-nowrap">
+              <p className="font-mono text-[11px] font-semibold text-[#0B6B56] dark:text-[#8DF4D6] tabular-nums whitespace-nowrap">
                 Ask {formatCurrency(property.probatePrice)} · {property.equityPct}% Eq
               </p>
             </div>
           </div>
 
-          {/* Urgency Badge + Motivation Score + Specs */}
-          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
             <span
               className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${BADGE_CLASSES[urgency.tone]}`}
             >
@@ -107,36 +141,87 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
                   ? 'border-rose-500/30 bg-rose-500/12 text-rose-700 dark:text-rose-300'
                   : motivation.tier === 'Warm'
                     ? 'border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-300'
-                    : 'border-slate-300/60 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                    : 'border-[#E2EBEB] dark:border-[#172A46] bg-[#F6F9FA] dark:bg-[#0E1B2E] text-slate-700 dark:text-slate-300'
               }`}
             >
               <Flame className="h-3 w-3" />
               {motivation.tier} {motivation.score}
             </span>
-            <span className="inline-flex items-center gap-1 font-medium text-slate-800 dark:text-slate-200">
+            <span className="inline-flex items-center gap-1 font-medium text-[#08101C] dark:text-slate-200">
               <Building2 className="h-3.5 w-3.5 text-slate-400" />
               {property.propertyType}
             </span>
             <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{property.beds}bd/{property.baths}ba</span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{property.sqft.toLocaleString()} sqft</span>
+            <span className="tabular-nums">
+              {property.beds > 0 || property.baths > 0 ? `${property.beds}bd/${property.baths}ba` : 'Specs on Assessor'}
+            </span>
+            {property.sqft > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">{property.sqft.toLocaleString()} sqft</span>
+              </>
+            )}
           </div>
 
-          {/* Probate Case & Distress Row */}
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800 pt-2 text-xs">
-            <div className="text-slate-600 dark:text-slate-400 truncate min-w-0">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+            <div className="truncate min-w-0">
               <span className="font-mono text-slate-700 dark:text-slate-300">{property.probateCaseNumber}</span>
               {property.taxDelinquent && <span className="text-amber-600 dark:text-amber-400 font-semibold"> · Tax Delinq</span>}
-              {property.isVacant && <span className="text-[#0F766E] dark:text-emerald-400 font-semibold"> · Vacant</span>}
+              {property.isVacant && <span className="text-[#0B6B56] dark:text-[#8DF4D6] font-semibold"> · Vacant</span>}
               {property.preForeclosureOverlap && <span className="text-rose-600 dark:text-rose-400 font-semibold"> · Pre-FC</span>}
+              {matchedBuyBoxNames.length > 0 && (
+                <span className="text-[#0B6B56] dark:text-[#8DF4D6] font-semibold"> · {matchedBuyBoxNames[0]}</span>
+              )}
             </div>
-            <span className="font-semibold text-[#0F766E] dark:text-emerald-400 shrink-0 whitespace-nowrap">
-              {isSaved ? 'In Pipeline' : matchedBuyBoxNames.length > 0 ? `Matches ${matchedBuyBoxNames[0]}` : 'View Dossier'}
-            </span>
+          </div>
+
+          {/* Action Strip — wraps cleanly on narrow cards without clipping */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#E2EBEB] dark:border-[#172A46] pt-2">
+            <button
+              type="button"
+              onClick={() => onOpenDossier(property)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0B6B56] dark:bg-[#4ECBA8] px-2.5 py-1 text-[11px] font-bold text-[#FFFFFF] dark:text-[#050911] hover:bg-[#085443] dark:hover:bg-[#8DF4D6] whitespace-nowrap"
+            >
+              <FileText className="h-3 w-3" />
+              Dossier
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenMarketResearch(property)}
+              aria-label={`Open Market Research for ${property.address}`}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-[#F6F9FA] dark:bg-[#0E1B2E] px-2.5 py-1 text-[11px] font-semibold text-[#08101C] dark:text-[#8DF4D6] hover:border-[#0B6B56] dark:hover:border-[#4ECBA8] whitespace-nowrap"
+            >
+              <TrendingUp className="h-3 w-3" />
+              Research
+            </button>
+            {onQuickSaveToPipeline && (
+              <button
+                type="button"
+                disabled={isSaved || isUnavailable}
+                onClick={() => onQuickSaveToPipeline(property)}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap ${
+                  isSaved
+                    ? 'border-[#0B6B56]/30 dark:border-[#4ECBA8]/30 bg-[#E8FAF4] dark:bg-[#4ECBA8]/15 text-[#0B6B56] dark:text-[#8DF4D6]'
+                    : 'border-[#E2EBEB] dark:border-[#172A46] text-slate-700 dark:text-slate-200 hover:bg-[#F6F9FA] dark:hover:bg-[#0E1B2E] disabled:opacity-45'
+                }`}
+              >
+                <Briefcase className="h-3 w-3" />
+                {isSaved ? 'In Pipeline' : '+ Pipeline'}
+              </button>
+            )}
+            <a
+              href={googleMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open Google Maps for ${property.address}`}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-[#F6F9FA] dark:hover:bg-[#0E1B2E] whitespace-nowrap"
+            >
+              Maps
+              <ExternalLink className="h-2.5 w-2.5" />
+            </a>
           </div>
         </div>
       </div>
-    </button>
+    </article>
   );
 };

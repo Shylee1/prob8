@@ -6,7 +6,7 @@ export const LegalDisclosuresView: React.FC = () => {
     <div className="mx-auto max-w-[1100px] px-4 md:px-6 py-6 space-y-6">
       <div>
         <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <Scale className="h-6 w-6 text-[#0F766E] dark:text-emerald-400" />
+          <Scale className="h-6 w-6 text-[#0B6B56] dark:text-[#8DF4D6]" />
           Legal, Privacy &amp; State / Federal Regulatory Disclosures
         </h1>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -16,7 +16,7 @@ export const LegalDisclosuresView: React.FC = () => {
 
       {/* Zero-Data-Harvesting Banner */}
       <section className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-950/30 p-5 flex items-start gap-3">
-        <Lock className="h-5 w-5 text-[#0F766E] dark:text-emerald-400 shrink-0 mt-0.5" />
+        <Lock className="h-5 w-5 text-[#0B6B56] dark:text-[#8DF4D6] shrink-0 mt-0.5" />
         <div className="space-y-1">
           <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
             Strict Zero-Data-Harvesting Guarantee
@@ -28,9 +28,9 @@ export const LegalDisclosuresView: React.FC = () => {
       </section>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-2.5">
+        <article className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-2.5">
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <FileCheck2 className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+            <FileCheck2 className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
             1. Privacy Policy &amp; CCPA / CPRA Rights
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -38,7 +38,7 @@ export const LegalDisclosuresView: React.FC = () => {
           </p>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-2.5">
+        <article className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-2.5">
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
             2. Terms of Service, Billing &amp; FTC Affiliate Compliance
           </h2>
@@ -47,9 +47,9 @@ export const LegalDisclosuresView: React.FC = () => {
           </p>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-2.5">
+        <article className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-2.5">
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <PhoneCall className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+            <PhoneCall className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
             3. Federal TCPA, National/State DNC &amp; CAN-SPAM Compliance
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -57,7 +57,7 @@ export const LegalDisclosuresView: React.FC = () => {
           </p>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-2.5">
+        <article className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-2.5">
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Gavel className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             4. Fair Housing Act, RESPA / TILA &amp; Wholesaling Laws
@@ -67,7 +67,7 @@ export const LegalDisclosuresView: React.FC = () => {
           </p>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-2.5">
+        <article className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-2.5">
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
             5. State Probate Court Waiting Periods, Overbids &amp; Auction Rules
           </h2>
@@ -76,7 +76,7 @@ export const LegalDisclosuresView: React.FC = () => {
           </p>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-2.5">
+        <article className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-2.5">
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             6. Financial Underwriting &amp; Local AI Storage Disclosure
@@ -87,12 +87,12 @@ export const LegalDisclosuresView: React.FC = () => {
         </article>
       </div>
 
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-2">
+      <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-2">
         <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
           7. Public Record, Automated Weekday Sync &amp; Mapping Attribution
         </h2>
         <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-          County probate filings, tax assessments, parcel geometries, and sheriff/probate auction schedules originate from public county clerk and tax assessor dockets and are synced and purged for closed sales automatically Monday–Friday at 11:00 AM ET and 4:00 PM ET. Mapping, geocoding, satellite imagery, and interactive Street View panoramas are powered by Google Maps Platform. Third-party listing reference links remain the property of their respective portals.
+          County probate filings, tax assessments, parcel geometries, and sheriff/probate auction schedules originate from public county clerk and tax assessor dockets and are synced and purged for closed sales automatically Monday–Friday at 11:00 AM ET and 3:00 PM ET. Mapping, geocoding, satellite imagery, and turn-by-turn routing are powered by open-source Leaflet, OpenStreetMap, Nominatim, OSRM, and Esri World Imagery. Third-party listing reference links remain the property of their respective portals.
         </p>
       </section>
     </div>

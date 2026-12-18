@@ -119,15 +119,15 @@ export const AuthAndProModal: React.FC<AuthAndProModalProps> = ({
       aria-label="Account, Membership Tiers & Push Alerts"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
     >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] shadow-xl">
+        <div className="flex items-center justify-between border-b border-[#E2EBEB] dark:border-[#172A46] px-6 py-4">
           <div>
             <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
               Prob8 Membership Tiers &amp; Account Preferences
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Current Plan:{' '}
-              <span className="font-semibold uppercase text-[#0F766E] dark:text-emerald-400">
+              <span className="font-semibold uppercase text-[#0B6B56] dark:text-[#8DF4D6]">
                 {formatTierLabel(profile?.subscriptionTier ?? 'free')}
               </span>{' '}
               · Processor: {processorMeta.name}
@@ -145,20 +145,20 @@ export const AuthAndProModal: React.FC<AuthAndProModalProps> = ({
 
         <div className="overflow-y-auto p-6 space-y-6">
           {statusMessage && (
-            <div className="rounded-xl border border-[#0F766E]/25 bg-[#0F766E]/5 px-4 py-2.5 text-xs font-semibold text-[#0F766E] dark:text-emerald-400">
+            <div className="rounded-xl border border-[#0B6B56]/25 bg-[#0B6B56]/5 px-4 py-2.5 text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">
               {statusMessage}
             </div>
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Pro & Lifetime Plan Comparison */}
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-900 p-5 text-white space-y-4">
+            <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-900 p-5 text-white space-y-4">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 font-display text-base font-bold">
-                  <Sparkles className="h-4 w-4 text-[#5EEAD4]" />
+                  <Sparkles className="h-4 w-4 text-[#8DF4D6]" />
                   Prob8 Pro &amp; Lifetime
                 </span>
-                <span className="font-mono text-xs font-bold text-[#5EEAD4]">
+                <span className="font-mono text-xs font-bold text-[#8DF4D6]">
                   $79/mo or $699 Life
                 </span>
               </div>
@@ -166,7 +166,7 @@ export const AuthAndProModal: React.FC<AuthAndProModalProps> = ({
               <ul className="space-y-2 text-xs text-slate-200">
                 {PRO_CAPABILITIES.map((cap) => (
                   <li key={cap} className="flex items-start gap-2">
-                    <Check className="h-4 w-4 shrink-0 text-[#5EEAD4]" />
+                    <Check className="h-4 w-4 shrink-0 text-[#8DF4D6]" />
                     <span>{cap}</span>
                   </li>
                 ))}
@@ -176,7 +176,7 @@ export const AuthAndProModal: React.FC<AuthAndProModalProps> = ({
                 {profile.subscriptionTier !== 'vip_lifetime' && (
                   <div className="rounded-xl border border-white/15 bg-white/5 p-2.5 space-y-1.5">
                     <div className="flex items-center gap-1.5">
-                      <Tag className="h-3.5 w-3.5 text-[#5EEAD4] shrink-0" />
+                      <Tag className="h-3.5 w-3.5 text-[#8DF4D6] shrink-0" />
                       <input
                         type="text"
                         aria-label="Promo code"
@@ -201,7 +201,7 @@ export const AuthAndProModal: React.FC<AuthAndProModalProps> = ({
                         <button
                           type="button"
                           onClick={handleApplyPromo}
-                          className="h-8 rounded-lg bg-[#0F766E] px-3 text-[11px] font-semibold text-white hover:bg-[#0D625B]"
+                          className="h-8 rounded-lg bg-[#0B6B56] px-3 text-[11px] font-semibold text-white hover:bg-[#085443]"
                         >
                           Apply
                         </button>
@@ -210,7 +210,7 @@ export const AuthAndProModal: React.FC<AuthAndProModalProps> = ({
                     {promoFeedback && (
                       <p
                         className={`text-[11px] font-medium ${
-                          promoFeedback.ok ? 'text-[#5EEAD4]' : 'text-amber-300'
+                          promoFeedback.ok ? 'text-[#8DF4D6]' : 'text-amber-300'
                         }`}
                       >
                         {promoFeedback.text}
@@ -220,7 +220,7 @@ export const AuthAndProModal: React.FC<AuthAndProModalProps> = ({
                 )}
 
                 {profile.subscriptionTier === 'vip_lifetime' ? (
-                  <p className="w-full text-center text-xs font-semibold text-indigo-300 py-2">
+                  <p className="w-full text-center text-xs font-semibold text-[#8DF4D6] py-2">
                     Prob8 Lifetime Active ($0/mo Forever)
                   </p>
                 ) : (
@@ -235,7 +235,7 @@ export const AuthAndProModal: React.FC<AuthAndProModalProps> = ({
                               `${effectiveTrialDays}-Day Free Trial of Prob8 Pro activated across all 3,143 US counties.`
                             );
                           }}
-                          className="flex-1 h-10 rounded-xl bg-[#0F766E] px-3 text-xs font-semibold text-white hover:bg-[#0D625B]"
+                          className="flex-1 h-10 rounded-xl bg-[#0B6B56] px-3 text-xs font-semibold text-white hover:bg-[#085443]"
                         >
                           {effectiveTrialDays}-Day Free Trial
                         </button>
@@ -263,7 +263,7 @@ export const AuthAndProModal: React.FC<AuthAndProModalProps> = ({
                           `Prob8 Lifetime ($${lifetimeTotals.grossUsd} One-Time) unlocked permanently via ${processorMeta.name}.`
                         );
                       }}
-                      className="w-full h-10 rounded-xl bg-indigo-600 px-3 text-xs font-bold text-white hover:bg-indigo-500"
+                      className="w-full h-10 rounded-xl bg-[#0B6B56] hover:bg-[#085443] dark:bg-[#4ECBA8] dark:hover:bg-[#8DF4D6] px-3 text-xs font-bold text-white dark:text-[#050911]"
                     >
                       Unlock Prob8 Lifetime (${lifetimeTotals.grossUsd} One-Time)
                     </button>
@@ -286,7 +286,7 @@ export const AuthAndProModal: React.FC<AuthAndProModalProps> = ({
 
             {/* Investor Preferences & Auto-VAPID Push */}
             <div className="space-y-5">
-              <form onSubmit={handleSavePreferences} className="rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+              <form onSubmit={handleSavePreferences} className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] p-5 space-y-3">
                 <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                   Investor Account &amp; Push Alerts
                 </h3>
@@ -299,35 +299,35 @@ export const AuthAndProModal: React.FC<AuthAndProModalProps> = ({
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Signed in as <span className="font-mono font-semibold">{profile.email}</span> · Referral Code{' '}
-                  <span className="font-mono font-semibold text-[#0F766E] dark:text-emerald-400">{profile.affiliateCode}</span>
+                  <span className="font-mono font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">{profile.affiliateCode}</span>
                 </p>
 
                 <div className="flex flex-wrap gap-2 pt-1">
                   <button
                     type="submit"
-                    className="h-9 rounded-lg bg-slate-900 dark:bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
+                    className="h-9 rounded-lg bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
                   >
                     Save Name
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleTogglePush()}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
-                    <Bell className="h-3.5 w-3.5 text-[#0F766E] dark:text-emerald-400" />
+                    <Bell className="h-3.5 w-3.5 text-[#0B6B56] dark:text-[#8DF4D6]" />
                     {profile.pushToken ? 'Push Alerts: On' : 'Push Alerts: Off'}
                   </button>
                 </div>
               </form>
 
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090D16] p-4 text-xs text-slate-600 dark:text-slate-300 space-y-3">
+              <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50 dark:bg-[#050911] p-4 text-xs text-slate-600 dark:text-slate-300 space-y-3">
                 <div className="flex items-start gap-2.5">
-                  <ShieldCheck className="h-4 w-4 text-[#0F766E] dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <ShieldCheck className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6] shrink-0 mt-0.5" />
                   <p>
                     Zero-Data-Harvesting Guarantee: Your Pipeline, CRM, Portfolio, and AI keys stay strictly isolated inside your Prob8 workspace.
                   </p>
@@ -340,7 +340,7 @@ export const AuthAndProModal: React.FC<AuthAndProModalProps> = ({
                         onClose();
                         onOpenSupport();
                       }}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
                       Suggestions, Help or Refund Request
                     </button>

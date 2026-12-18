@@ -126,7 +126,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
   if (people.length === 0 && !showAddForm) {
     return (
       <div className="mx-auto max-w-2xl py-16 px-4 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0F766E]/10 dark:bg-emerald-500/15 text-[#0F766E] dark:text-emerald-400">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0B6B56]/10 dark:bg-[#4ECBA8]/15 text-[#0B6B56] dark:text-[#8DF4D6]">
           <Users className="h-7 w-7" />
         </div>
         <h2 className="mt-5 font-display text-2xl font-bold text-slate-900 dark:text-white">
@@ -138,7 +138,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
         <button
           type="button"
           onClick={() => setShowAddForm(true)}
-          className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-[#0F766E] px-5 text-sm font-semibold text-white hover:bg-[#0D625B] transition-colors"
+          className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-[#0B6B56] px-5 text-sm font-semibold text-white hover:bg-[#085443] transition-colors"
         >
           <UserPlus className="h-4 w-4" />
           Add First Contact
@@ -162,7 +162,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
         <button
           type="button"
           onClick={() => setShowAddForm(true)}
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F766E] px-4 text-xs font-semibold text-white hover:bg-[#0D625B] whitespace-nowrap"
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0B6B56] px-4 text-xs font-semibold text-white hover:bg-[#085443] whitespace-nowrap"
         >
           <Plus className="h-4 w-4" />
           Add Contact
@@ -178,11 +178,11 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search by name, role, or address..."
-            className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] pl-9 pr-3 text-sm text-slate-900 dark:text-white"
+            className="w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] pl-9 pr-3 text-sm text-slate-900 dark:text-white"
           />
         </div>
 
-        <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] p-1">
+        <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-1">
           {(['All', ...PERSON_ROLES] as const).map((r) => (
             <button
               key={r}
@@ -190,7 +190,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
               onClick={() => setRoleFilter(r)}
               className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap ${
                 roleFilter === r
-                  ? 'bg-slate-900 dark:bg-emerald-600 text-white'
+                  ? 'bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] text-white'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
@@ -210,10 +210,10 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                 key={person.id}
                 type="button"
                 onClick={() => setSelectedPersonId(person.id)}
-                className={`w-full text-left rounded-2xl border bg-white dark:bg-[#111827] p-4 transition-all ${
+                className={`w-full text-left rounded-2xl border bg-white dark:bg-[#08101C] p-4 transition-all ${
                   active
-                    ? 'border-[#0F766E] ring-2 ring-[#0F766E]/15'
-                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                    ? 'border-[#0B6B56] ring-2 ring-[#0B6B56]/15'
+                    : 'border-[#E2EBEB] dark:border-[#172A46] hover:border-slate-300 dark:hover:border-slate-700'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -224,7 +224,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                     </p>
                   </div>
                   {person.skipTraced && (
-                    <span className="text-xs font-semibold text-[#0F766E] dark:text-emerald-400">Skip Traced</span>
+                    <span className="text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">Skip Traced</span>
                   )}
                 </div>
                 {(person.phones[0] || person.emails[0]) && (
@@ -241,7 +241,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
 
         <div className="lg:col-span-7">
           {selectedPerson ? (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-6">
+            <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-6">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
                 <div>
                   <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
@@ -267,12 +267,12 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                       setIsTracing(false);
                     }
                   }}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
                 >
                   {!hasProAccess ? (
                     <Lock className="h-3.5 w-3.5 text-amber-300" />
                   ) : (
-                    <Sparkles className="h-3.5 w-3.5 text-[#5EEAD4] dark:text-white" />
+                    <Sparkles className="h-3.5 w-3.5 text-[#8DF4D6] dark:text-white" />
                   )}
                   {isTracing
                     ? 'Tracing...'
@@ -334,7 +334,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                         aria-label="Associate property with contact"
                         value={linkPropertyId}
                         onChange={(e) => setLinkPropertyId(e.target.value)}
-                        className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2 text-xs text-slate-900 dark:text-white"
+                        className="h-8 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2 text-xs text-slate-900 dark:text-white"
                       >
                         <option value="">Link another property...</option>
                         {knownProperties.map((kp) => (
@@ -352,7 +352,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                             setLinkPropertyId('');
                           }
                         }}
-                        className="h-8 rounded-lg bg-slate-900 dark:bg-emerald-600 px-3 text-xs font-semibold text-white disabled:opacity-40"
+                        className="h-8 rounded-lg bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-3 text-xs font-semibold text-white disabled:opacity-40"
                       >
                         Link
                       </button>
@@ -371,11 +371,11 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                         key={link.id}
                         type="button"
                         onClick={() => onOpenPropertyDossier(property)}
-                        className="w-full flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 p-3 text-left hover:border-[#0F766E] transition-colors"
+                        className="w-full flex items-center justify-between gap-3 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-3 text-left hover:border-[#0B6B56] transition-colors"
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
-                            <Building2 className="h-4 w-4 text-[#0F766E] dark:text-emerald-400 shrink-0" />
+                            <Building2 className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6] shrink-0" />
                             {property.address}
                           </p>
                           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -383,7 +383,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                             {property.probateCaseNumber}
                           </p>
                         </div>
-                        <span className="font-mono text-xs font-bold text-[#0F766E] dark:text-emerald-400 tabular-nums shrink-0">
+                        <span className="font-mono text-xs font-bold text-[#0B6B56] dark:text-[#8DF4D6] tabular-nums shrink-0">
                           {formatCurrency(property.avmValue)}
                         </span>
                       </button>
@@ -401,7 +401,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                 ) : (
                   <ul className="space-y-2">
                     {engagementsForSelected.map((eng) => (
-                      <li key={eng.id} className="rounded-lg bg-slate-50 dark:bg-[#090D16] px-3 py-2 text-xs">
+                      <li key={eng.id} className="rounded-lg bg-slate-50 dark:bg-[#050911] px-3 py-2 text-xs">
                         <span className="font-semibold uppercase text-slate-700 dark:text-slate-200">{eng.channel}</span> ·{' '}
                         <span className="text-slate-500 dark:text-slate-400">{formatDateShort(eng.createdAt)}</span>
                         <p className="mt-0.5 text-slate-800 dark:text-slate-300">{eng.summary}</p>
@@ -417,7 +417,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
 
       {showAddForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-xl">
+          <div className="w-full max-w-lg rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">Add Contact to CRM</h2>
               <button
@@ -446,7 +446,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-sm text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-sm text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
@@ -457,7 +457,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                     id="person-role"
                     value={role}
                     onChange={(e) => setRole(e.target.value as PersonRole)}
-                    className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-sm text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-sm text-slate-900 dark:text-white"
                   >
                     {PERSON_ROLES.map((r) => (
                       <option key={r} value={r}>{r}</option>
@@ -477,7 +477,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="(555) 234-5678"
-                    className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-sm text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-sm text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
@@ -489,7 +489,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-sm text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-sm text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
@@ -503,7 +503,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                   type="text"
                   value={mailingAddress}
                   onChange={(e) => setMailingAddress(e.target.value)}
-                  className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-sm text-slate-900 dark:text-white"
+                  className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-sm text-slate-900 dark:text-white"
                 />
               </div>
 
@@ -516,7 +516,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                     id="person-prop"
                     value={linkPropertyId}
                     onChange={(e) => setLinkPropertyId(e.target.value)}
-                    className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-sm text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-sm text-slate-900 dark:text-white"
                   >
                     <option value="">None</option>
                     {knownProperties.map((kp) => (
@@ -537,7 +537,7 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] p-2.5 text-sm text-slate-900 dark:text-white"
+                  className="mt-1 w-full rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] p-2.5 text-sm text-slate-900 dark:text-white"
                 />
               </div>
 
@@ -545,13 +545,13 @@ export const PeopleCRMView: React.FC<PeopleCRMViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAddForm(false)}
-                  className="h-10 rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  className="h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] px-4 text-xs font-semibold text-slate-700 dark:text-slate-300"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="h-10 rounded-xl bg-[#0F766E] px-5 text-xs font-semibold text-white hover:bg-[#0D625B]"
+                  className="h-10 rounded-xl bg-[#0B6B56] px-5 text-xs font-semibold text-white hover:bg-[#085443]"
                 >
                   Save Contact
                 </button>

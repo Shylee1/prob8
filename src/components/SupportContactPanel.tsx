@@ -167,10 +167,10 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
 
   const statusTone = (status: SupportTicket['status']) => {
     if (status === 'refunded') {
-      return 'border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300';
+      return 'border-[#0B6B56]/30 dark:border-[#4ECBA8]/30 bg-[#E8FAF4] dark:bg-[#4ECBA8]/15 text-[#0B6B56] dark:text-[#8DF4D6]';
     }
     if (status === 'resolved') {
-      return 'border-emerald-500/30 bg-emerald-500/10 text-[#0F766E] dark:text-emerald-400';
+      return 'border-emerald-500/30 bg-emerald-500/10 text-[#0B6B56] dark:text-[#8DF4D6]';
     }
     if (status === 'in_review') {
       return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
@@ -183,7 +183,7 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <MessageSquare className="h-6 w-6 text-[#0F766E] dark:text-emerald-400" />
+            <MessageSquare className="h-6 w-6 text-[#0B6B56] dark:text-[#8DF4D6]" />
             Contact Prob8 Support, Suggestions &amp; Refunds
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -191,15 +191,15 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] px-3.5 py-2 text-xs text-slate-600 dark:text-slate-300">
-          <ShieldCheck className="h-4 w-4 text-[#0F766E] dark:text-emerald-400 shrink-0" />
+        <div className="inline-flex items-center gap-2 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] px-3.5 py-2 text-xs text-slate-600 dark:text-slate-300">
+          <ShieldCheck className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6] shrink-0" />
           <span>Direct Encrypted Inbox · Zero External Email Exposure</span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Embedded Form */}
-        <section className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-5">
+        <section className="lg:col-span-7 rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-5">
           <div>
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
               Send a Message or Request
@@ -224,8 +224,8 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
                     onClick={() => setCategory(opt.id)}
                     className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
                       active
-                        ? 'border-[#0F766E] bg-[#0F766E]/10 dark:bg-emerald-950/30 text-[#0F766E] dark:text-emerald-400'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#090D16] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                        ? 'border-[#0B6B56] bg-[#0B6B56]/10 dark:bg-emerald-950/30 text-[#0B6B56] dark:text-[#8DF4D6]'
+                        : 'border-[#E2EBEB] dark:border-[#172A46] bg-slate-50/60 dark:bg-[#050911] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
                     }`}
                   >
                     {opt.icon}
@@ -239,7 +239,7 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
 
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
             {category === 'refund_request' && (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#090D16] p-4 space-y-3">
+              <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50/70 dark:bg-[#050911] p-4 space-y-3">
                 <p className="text-xs font-bold text-slate-900 dark:text-white">
                   Billing &amp; Refund Details
                 </p>
@@ -256,7 +256,7 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
                       id="support-txn-select"
                       value={selectedTxnId}
                       onChange={(e) => handleSelectTransaction(e.target.value)}
-                      className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] px-3 text-xs font-medium text-slate-900 dark:text-white"
+                      className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] px-3 text-xs font-medium text-slate-900 dark:text-white"
                     >
                       <option value="">Choose a transaction or enter order ID below...</option>
                       {paidTransactions.map((t) => (
@@ -281,8 +281,8 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
                       type="text"
                       value={orderRef}
                       onChange={(e) => setOrderRef(e.target.value)}
-                      placeholder="e.g. Lemon Squeezy Order # or ID"
-                      className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] px-3 font-mono text-xs text-slate-900 dark:text-white"
+                      placeholder="e.g. Order # or Receipt ID"
+                      className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] px-3 font-mono text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
@@ -300,7 +300,7 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
                       value={requestedRefundUsd}
                       onChange={(e) => setRequestedRefundUsd(e.target.value)}
                       placeholder="79.00"
-                      className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] px-3 font-mono text-xs text-slate-900 dark:text-white"
+                      className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] px-3 font-mono text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                 </div>
@@ -328,7 +328,7 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
                       ? 'e.g. Refund request for recent Pro renewal'
                       : 'Brief summary of your question or feedback'
                 }
-                className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs text-slate-900 dark:text-white"
+                className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs text-slate-900 dark:text-white"
               />
             </div>
 
@@ -347,7 +347,7 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Describe your suggestion, question, or refund reason clearly so our team can act quickly..."
-                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] p-3 text-xs text-slate-900 dark:text-white leading-relaxed"
+                className="mt-1 w-full rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] p-3 text-xs text-slate-900 dark:text-white leading-relaxed"
               />
               <p className="mt-1 text-[11px] text-slate-400 text-right font-mono">
                 {message.length}/4000
@@ -359,7 +359,7 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
                 role="status"
                 className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold flex items-center gap-2 ${
                   feedback.ok
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-[#0F766E] dark:text-emerald-400'
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-[#0B6B56] dark:text-[#8DF4D6]'
                     : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
                 }`}
               >
@@ -371,7 +371,7 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-6 text-xs font-semibold text-white hover:bg-[#0D625B] disabled:opacity-50"
+              className="inline-flex h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#0B6B56] px-6 text-xs font-semibold text-white hover:bg-[#085443] disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
               {isSubmitting ? 'Sending to Support Desk...' : 'Send Directly to Prob8 Support'}
@@ -380,16 +380,16 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
         </section>
 
         {/* Right: User Ticket History & Replies */}
-        <section className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+        <section className="lg:col-span-5 rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Inbox className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+              <Inbox className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
               My Submitted Requests ({tickets.length})
             </h2>
           </div>
 
           {tickets.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center space-y-1.5">
+            <div className="rounded-xl border border-dashed border-[#E2EBEB] dark:border-[#172A46] p-6 text-center space-y-1.5">
               <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 No requests submitted yet
               </p>
@@ -402,7 +402,7 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
               {tickets.map((tkt) => (
                 <li
                   key={tkt.id}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#090D16] p-4 space-y-2"
+                  className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50/70 dark:bg-[#050911] p-4 space-y-2"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -432,7 +432,7 @@ export const SupportContactPanel: React.FC<SupportContactPanelProps> = ({
 
                   {tkt.adminResponse && (
                     <div className="mt-2 rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-3 space-y-1">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#0F766E] dark:text-emerald-400">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B6B56] dark:text-[#8DF4D6]">
                         Prob8 Support Response
                       </p>
                       <p className="text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap">

@@ -220,7 +220,7 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
         <button
           type="button"
           onClick={openNewBuilder}
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F766E] px-4 text-xs font-semibold text-white hover:bg-[#0D625B] whitespace-nowrap"
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0B6B56] px-4 text-xs font-semibold text-white hover:bg-[#085443] whitespace-nowrap"
         >
           <Plus className="h-4 w-4" />
           New Buy-Box Profile
@@ -229,7 +229,7 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
 
       {buyBoxes.length === 0 ? (
         <div className="mx-auto max-w-2xl py-12 px-4 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0F766E]/10 dark:bg-emerald-500/15 text-[#0F766E] dark:text-emerald-400">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0B6B56]/10 dark:bg-[#4ECBA8]/15 text-[#0B6B56] dark:text-[#8DF4D6]">
             <SlidersHorizontal className="h-7 w-7" />
           </div>
           <h2 className="mt-5 font-display text-2xl font-bold text-slate-900 dark:text-white">
@@ -241,7 +241,7 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
           <button
             type="button"
             onClick={openNewBuilder}
-            className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-[#0F766E] px-5 text-sm font-semibold text-white hover:bg-[#0D625B]"
+            className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-[#0B6B56] px-5 text-sm font-semibold text-white hover:bg-[#085443]"
           >
             <Plus className="h-4 w-4" />
             Create First Buy-Box
@@ -280,8 +280,8 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
             return (
               <article
                 key={box.id}
-                className={`rounded-2xl border bg-white dark:bg-[#111827] p-5 flex flex-col justify-between gap-4 transition-all ${
-                  box.isActive ? 'border-slate-200 dark:border-slate-800 shadow-2xs' : 'border-slate-200/70 dark:border-slate-800/60 opacity-75'
+                className={`rounded-2xl border bg-white dark:bg-[#08101C] p-5 flex flex-col justify-between gap-4 transition-all ${
+                  box.isActive ? 'border-[#E2EBEB] dark:border-[#172A46] shadow-2xs' : 'border-slate-200/70 dark:border-slate-800/60 opacity-75'
                 }`}
               >
                 <div className="space-y-3">
@@ -297,7 +297,7 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                       onClick={() => onToggleActive(box.id)}
                       className={`rounded-lg px-2.5 py-1 text-xs font-semibold shrink-0 ${
                         box.isActive
-                          ? 'bg-[#0F766E]/10 dark:bg-emerald-500/15 text-[#0F766E] dark:text-emerald-400'
+                          ? 'bg-[#0B6B56]/10 dark:bg-[#4ECBA8]/15 text-[#0B6B56] dark:text-[#8DF4D6]'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                       }`}
                     >
@@ -318,8 +318,8 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                       aria-label={`Toggle Web Push alerts for ${box.name}`}
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
                         box.alertPush
-                          ? 'border-[#0F766E] bg-[#0F766E]/10 dark:bg-emerald-500/15 text-[#0F766E] dark:text-emerald-400'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-400'
+                          ? 'border-[#0B6B56] bg-[#0B6B56]/10 dark:bg-[#4ECBA8]/15 text-[#0B6B56] dark:text-[#8DF4D6]'
+                          : 'border-[#E2EBEB] dark:border-[#172A46] text-slate-400'
                       }`}
                     >
                       <Bell className="h-3 w-3" />
@@ -332,9 +332,9 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onApplyBuyBoxToSearch(box)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
                   >
-                    <Compass className="h-3.5 w-3.5 text-[#5EEAD4] dark:text-white" />
+                    <Compass className="h-3.5 w-3.5 text-[#8DF4D6] dark:text-white" />
                     Apply to Search
                   </button>
 
@@ -370,8 +370,8 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
           aria-label="Buy-Box Profile Builder"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
         >
-          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
+          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#E2EBEB] dark:border-[#172A46] px-6 py-4">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
                 {editingId ? 'Edit Buy-Box Profile' : 'Create Investor Buy-Box Profile'}
               </h2>
@@ -403,15 +403,15 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g., Midwest High-Equity Single Family"
-                    className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-sm text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-sm text-slate-900 dark:text-white"
                   />
                 </div>
-                <label className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                <label className="flex h-10 items-center gap-2 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] px-3 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isActive}
                     onChange={(e) => setIsActive(e.target.checked)}
-                    className="h-4 w-4 accent-[#0F766E]"
+                    className="h-4 w-4 accent-[#0B6B56]"
                   />
                   Active Alert Monitoring
                 </label>
@@ -432,7 +432,7 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                       value={statesRaw}
                       onChange={(e) => setStatesRaw(e.target.value)}
                       placeholder="OH, IN, NC"
-                      className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs text-slate-900 dark:text-white"
+                      className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
@@ -445,7 +445,7 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                       value={countiesRaw}
                       onChange={(e) => setCountiesRaw(e.target.value)}
                       placeholder="Franklin County, Maricopa County"
-                      className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs text-slate-900 dark:text-white"
+                      className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
@@ -458,7 +458,7 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                       value={citiesRaw}
                       onChange={(e) => setCitiesRaw(e.target.value)}
                       placeholder="Columbus, Phoenix"
-                      className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs text-slate-900 dark:text-white"
+                      className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
@@ -471,7 +471,7 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                       value={zipsRaw}
                       onChange={(e) => setZipsRaw(e.target.value)}
                       placeholder="43206, 85016"
-                      className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs text-slate-900 dark:text-white"
+                      className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                 </div>
@@ -489,8 +489,8 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                         onClick={() => togglePropertyType(pt)}
                         className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
                           selected
-                            ? 'border-[#0F766E] bg-[#0F766E] text-white'
-                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] text-slate-700 dark:text-slate-300'
+                            ? 'border-[#0B6B56] bg-[#0B6B56] text-white'
+                            : 'border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         {pt}
@@ -522,7 +522,7 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                         type="number"
                         value={val as string}
                         onChange={(e) => (setter as React.Dispatch<React.SetStateAction<string>>)(e.target.value)}
-                        className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono text-xs text-slate-900 dark:text-white"
+                        className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono text-xs text-slate-900 dark:text-white"
                       />
                     </div>
                   ))}
@@ -550,7 +550,7 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                         type="number"
                         value={val as string}
                         onChange={(e) => (setter as React.Dispatch<React.SetStateAction<string>>)(e.target.value)}
-                        className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono text-xs text-slate-900 dark:text-white"
+                        className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono text-xs text-slate-900 dark:text-white"
                       />
                     </div>
                   ))}
@@ -564,24 +564,24 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="bb-from" className="block text-xs text-slate-600 dark:text-slate-400">Filing Date From</label>
-                    <input id="bb-from" type="date" value={filingDateFrom} onChange={(e) => setFilingDateFrom(e.target.value)} className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 text-xs text-slate-900 dark:text-white" />
+                    <input id="bb-from" type="date" value={filingDateFrom} onChange={(e) => setFilingDateFrom(e.target.value)} className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 text-xs text-slate-900 dark:text-white" />
                   </div>
                   <div>
                     <label htmlFor="bb-to" className="block text-xs text-slate-600 dark:text-slate-400">Filing Date To</label>
-                    <input id="bb-to" type="date" value={filingDateTo} onChange={(e) => setFilingDateTo(e.target.value)} className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 text-xs text-slate-900 dark:text-white" />
+                    <input id="bb-to" type="date" value={filingDateTo} onChange={(e) => setFilingDateTo(e.target.value)} className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 text-xs text-slate-900 dark:text-white" />
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-4 pt-1 text-xs font-medium text-slate-700 dark:text-slate-300">
                   <label className="inline-flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={taxDelinquentOnly} onChange={(e) => setTaxDelinquentOnly(e.target.checked)} className="h-4 w-4 accent-[#0F766E]" />
+                    <input type="checkbox" checked={taxDelinquentOnly} onChange={(e) => setTaxDelinquentOnly(e.target.checked)} className="h-4 w-4 accent-[#0B6B56]" />
                     Tax Delinquent Only
                   </label>
                   <label className="inline-flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={vacantOnly} onChange={(e) => setVacantOnly(e.target.checked)} className="h-4 w-4 accent-[#0F766E]" />
+                    <input type="checkbox" checked={vacantOnly} onChange={(e) => setVacantOnly(e.target.checked)} className="h-4 w-4 accent-[#0B6B56]" />
                     Vacant Only
                   </label>
                   <label className="inline-flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={preForeclosureOverlap} onChange={(e) => setPreForeclosureOverlap(e.target.checked)} className="h-4 w-4 accent-[#0F766E]" />
+                    <input type="checkbox" checked={preForeclosureOverlap} onChange={(e) => setPreForeclosureOverlap(e.target.checked)} className="h-4 w-4 accent-[#0B6B56]" />
                     Pre-Foreclosure Overlap
                   </label>
                 </div>
@@ -591,8 +591,8 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                 <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                   Free Instant Web Push Notifications
                 </h3>
-                <label className="flex items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 p-3 cursor-pointer text-xs font-medium text-slate-800 dark:text-slate-200">
-                  <input type="checkbox" checked={alertPush} onChange={(e) => setAlertPush(e.target.checked)} className="h-4 w-4 accent-[#0F766E]" />
+                <label className="flex items-center gap-2.5 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-3 cursor-pointer text-xs font-medium text-slate-800 dark:text-slate-200">
+                  <input type="checkbox" checked={alertPush} onChange={(e) => setAlertPush(e.target.checked)} className="h-4 w-4 accent-[#0B6B56]" />
                   <span>Receive Instant Free Web Push Notifications when new probate matches post at 11:00 AM &amp; 3:00 PM</span>
                 </label>
               </div>
@@ -601,13 +601,13 @@ export const BuyBoxesView: React.FC<BuyBoxesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowBuilder(false)}
-                  className="h-10 rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  className="h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] px-4 text-xs font-semibold text-slate-700 dark:text-slate-300"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="h-10 rounded-xl bg-[#0F766E] px-5 text-xs font-semibold text-white hover:bg-[#0D625B]"
+                  className="h-10 rounded-xl bg-[#0B6B56] px-5 text-xs font-semibold text-white hover:bg-[#085443]"
                 >
                   {editingId ? 'Save Buy-Box Updates' : 'Save Buy-Box Profile'}
                 </button>

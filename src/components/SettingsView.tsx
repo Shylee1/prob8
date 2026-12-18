@@ -493,7 +493,7 @@ Quick Install Options:
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Signed in as <span className="font-mono font-semibold">{profile?.email || 'Investor'}</span> · Affiliate Code{' '}
-            <span className="font-mono font-semibold text-[#0F766E] dark:text-emerald-400">
+            <span className="font-mono font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">
               {profile?.affiliateCode || 'P8PARTNER'}
             </span>
           </p>
@@ -503,7 +503,7 @@ Quick Install Options:
           <button
             type="button"
             onClick={onOpenAffiliatePortal}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#0B6B56]/30 dark:border-[#4ECBA8]/30 bg-[#E8FAF4] dark:bg-[#4ECBA8]/15 px-3.5 text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6] hover:bg-[#085443]/20"
           >
             <Link2 className="h-4 w-4" />
             Affiliate Portal (30% Recurring)
@@ -512,7 +512,7 @@ Quick Install Options:
           <button
             type="button"
             onClick={onToggleTheme}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] px-3.5 text-xs font-semibold text-slate-800 dark:text-white"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] px-3.5 text-xs font-semibold text-slate-800 dark:text-white"
           >
             {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-600" />}
             {isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
@@ -521,7 +521,7 @@ Quick Install Options:
           <button
             type="button"
             onClick={onSignOut}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] px-3.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] px-3.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
           >
             <LogOut className="h-4 w-4" />
             Sign Out
@@ -530,22 +530,22 @@ Quick Install Options:
       </div>
 
       {/* 1. No-Code Plug & Play AI Setup */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-5">
+      <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Cpu className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+              <Cpu className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
               No-Code &ldquo;Plug &amp; Play&rdquo; AI Model Setup
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Active Engine:{' '}
-              <span className="font-mono font-semibold text-[#0F766E] dark:text-emerald-400">
+              <span className="font-mono font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">
                 {safeAiConfig.modelName || 'Prob8 Standard Templates'}
               </span>
             </p>
           </div>
           {aiStatusMsg && (
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-[#0F766E] dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">
               <Check className="h-3.5 w-3.5" />
               {aiStatusMsg}
             </span>
@@ -556,8 +556,8 @@ Quick Install Options:
           <div
             className={`rounded-2xl border p-4 space-y-3 flex flex-col justify-between ${
               aiMode === 'built_in'
-                ? 'border-[#0F766E] bg-[#0F766E]/5 dark:bg-emerald-950/25'
-                : 'border-slate-200 dark:border-slate-800'
+                ? 'border-[#0B6B56] bg-[#0B6B56]/5 dark:bg-emerald-950/25'
+                : 'border-[#E2EBEB] dark:border-[#172A46]'
             }`}
           >
             <div className="space-y-1.5">
@@ -580,8 +580,8 @@ Quick Install Options:
           <div
             className={`rounded-2xl border p-4 space-y-3 flex flex-col justify-between ${
               aiMode === 'gemini_free'
-                ? 'border-[#0F766E] bg-[#0F766E]/5 dark:bg-emerald-950/25'
-                : 'border-slate-200 dark:border-slate-800'
+                ? 'border-[#0B6B56] bg-[#0B6B56]/5 dark:bg-emerald-950/25'
+                : 'border-[#E2EBEB] dark:border-[#172A46]'
             }`}
           >
             <div className="space-y-1.5">
@@ -606,8 +606,8 @@ Quick Install Options:
           <div
             className={`rounded-2xl border p-4 space-y-3 flex flex-col justify-between ${
               aiMode === 'local_webllm'
-                ? 'border-[#0F766E] bg-[#0F766E]/5 dark:bg-emerald-950/25'
-                : 'border-slate-200 dark:border-slate-800'
+                ? 'border-[#0B6B56] bg-[#0B6B56]/5 dark:bg-emerald-950/25'
+                : 'border-[#E2EBEB] dark:border-[#172A46]'
             }`}
           >
             <div className="space-y-1.5">
@@ -623,7 +623,7 @@ Quick Install Options:
               type="button"
               onClick={() => void handleAutoConfigureLocalAI()}
               disabled={isTestingAi}
-              className="w-full h-9 rounded-xl bg-[#0F766E] text-xs font-semibold text-white hover:bg-[#0D625B]"
+              className="w-full h-9 rounded-xl bg-[#0B6B56] text-xs font-semibold text-white hover:bg-[#085443]"
             >
               Auto-Configure WebLLM
             </button>
@@ -632,29 +632,29 @@ Quick Install Options:
           <div
             className={`rounded-2xl border p-4 space-y-3 flex flex-col justify-between ${
               aiMode === 'ollama_local'
-                ? 'border-[#0F766E] bg-[#0F766E]/5 dark:bg-emerald-950/25'
-                : 'border-slate-200 dark:border-slate-800'
+                ? 'border-[#0B6B56] bg-[#0B6B56]/5 dark:bg-emerald-950/25'
+                : 'border-[#E2EBEB] dark:border-[#172A46]'
             }`}
           >
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-1">
                 <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Terminal className="h-4 w-4 text-indigo-500" />
+                  <Terminal className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
                   4. 1-Click Local Ollama
                 </h3>
                 <span
                   className={`font-mono text-[10px] font-bold uppercase ${
-                    ollamaRunning ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                    ollamaRunning ? 'text-emerald-600 dark:text-[#8DF4D6]' : 'text-amber-600 dark:text-amber-400'
                   }`}
                 >
                   {ollamaRunning ? 'ONLINE' : 'AUTO-INSTALL'}
                 </span>
               </div>
-              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090D16] p-2 text-[11px] space-y-0.5">
+              <div className="rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50 dark:bg-[#050911] p-2 text-[11px] space-y-0.5">
                 <p className="font-semibold text-slate-800 dark:text-slate-200">
                   Detected: {hardwareSpec.os.toUpperCase()} · {hardwareSpec.cpuCores} Cores · {hardwareSpec.ramGb} GB RAM
                 </p>
-                <p className="font-mono text-indigo-600 dark:text-indigo-400 truncate">
+                <p className="font-mono text-[#0B6B56] dark:text-[#8DF4D6] truncate">
                   Optimal: {hardwareSpec.recommendedModelTag} ({hardwareSpec.recommendedBaseModel})
                 </p>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
@@ -666,14 +666,14 @@ Quick Install Options:
                 aria-label="Ollama local server URL"
                 value={ollamaEndpoint}
                 onChange={(e) => setOllamaEndpoint(e.target.value)}
-                className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2 font-mono text-[11px]"
+                className="w-full h-8 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2 font-mono text-[11px]"
               />
             </div>
             <button
               type="button"
               onClick={() => void handleOneClickInstallOllama()}
               disabled={isAutoInstallingOllama}
-              className="w-full h-9 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+              className="w-full h-9 rounded-xl bg-[#0B6B56] hover:bg-[#085443] dark:bg-[#4ECBA8] dark:hover:bg-[#8DF4D6] px-3 text-xs font-semibold text-white dark:text-[#050911] disabled:opacity-60"
             >
               {isAutoInstallingOllama
                 ? 'Configuring Ollama...'
@@ -698,7 +698,7 @@ Quick Install Options:
                 const meta = BYO_PROVIDERS.find((p) => p.id === next);
                 if (meta) setByoModel(meta.defaultModel);
               }}
-              className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 text-xs font-semibold text-slate-900 dark:text-white"
+              className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 text-xs font-semibold text-slate-900 dark:text-white"
             >
               {BYO_PROVIDERS.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -717,7 +717,7 @@ Quick Install Options:
               type="text"
               value={byoModel}
               onChange={(e) => setByoModel(e.target.value)}
-              className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono text-xs text-slate-900 dark:text-white"
+              className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono text-xs text-slate-900 dark:text-white"
             />
           </div>
 
@@ -732,7 +732,7 @@ Quick Install Options:
                 value={customEndpoint}
                 onChange={(e) => setCustomEndpoint(e.target.value)}
                 placeholder="http://localhost:11434/v1"
-                className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono text-xs text-slate-900 dark:text-white"
+                className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono text-xs text-slate-900 dark:text-white"
               />
             ) : (
               <input
@@ -741,7 +741,7 @@ Quick Install Options:
                 value={byoApiKey}
                 onChange={(e) => setByoApiKey(e.target.value)}
                 placeholder={BYO_PROVIDERS.find((p) => p.id === byoProvider)?.placeholder || 'Paste key...'}
-                className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono text-xs text-slate-900 dark:text-white"
+                className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono text-xs text-slate-900 dark:text-white"
               />
             )}
           </div>
@@ -749,7 +749,7 @@ Quick Install Options:
           <button
             type="submit"
             disabled={isTestingAi}
-            className="h-10 rounded-xl bg-slate-900 dark:bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-slate-800 inline-flex items-center justify-center gap-1.5"
+            className="h-10 rounded-xl bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-4 text-xs font-semibold text-white hover:bg-slate-800 inline-flex items-center justify-center gap-1.5"
           >
             <KeyRound className="h-3.5 w-3.5" />
             {isTestingAi ? 'Testing...' : 'Test & Save Model'}
@@ -758,11 +758,11 @@ Quick Install Options:
       </section>
 
       {/* 2. Per-User Email Service Integration */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+      <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Mail className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+              <Mail className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
               Connect Your Email Service (Per-User Outreach)
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -770,7 +770,7 @@ Quick Install Options:
             </p>
           </div>
           {emailStatusMsg && (
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-[#0F766E] dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">
               <Check className="h-3.5 w-3.5" />
               {emailStatusMsg}
             </span>
@@ -796,7 +796,7 @@ Quick Install Options:
                   setEmailSmtpPort(587);
                 }
               }}
-              className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 text-xs font-semibold"
+              className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 text-xs font-semibold"
             >
               <option value="mailto">Device Mail App (Zero Config)</option>
               <option value="gmail">Gmail / Google Workspace</option>
@@ -815,7 +815,7 @@ Quick Install Options:
               type="text"
               value={emailFromName}
               onChange={(e) => setEmailFromName(e.target.value)}
-              className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs"
+              className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs"
             />
           </div>
 
@@ -828,7 +828,7 @@ Quick Install Options:
               type="email"
               value={emailFromAddress}
               onChange={(e) => setEmailFromAddress(e.target.value)}
-              className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono text-xs"
+              className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono text-xs"
             />
           </div>
 
@@ -846,7 +846,7 @@ Quick Install Options:
               value={emailApiKeyOrPass}
               onChange={(e) => setEmailApiKeyOrPass(e.target.value)}
               placeholder={emailProvider === 'resend' ? 're_...' : emailProvider === 'mailto' ? 'Optional' : 'App password...'}
-              className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono text-xs"
+              className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono text-xs"
             />
           </div>
 
@@ -861,7 +861,7 @@ Quick Install Options:
                   type="text"
                   value={emailSmtpHost}
                   onChange={(e) => setEmailSmtpHost(e.target.value)}
-                  className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono text-xs"
+                  className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono text-xs"
                 />
               </div>
               <div>
@@ -873,7 +873,7 @@ Quick Install Options:
                   type="number"
                   value={emailSmtpPort}
                   onChange={(e) => setEmailSmtpPort(Number(e.target.value) || 587)}
-                  className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono text-xs"
+                  className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono text-xs"
                 />
               </div>
             </>
@@ -882,7 +882,7 @@ Quick Install Options:
           <div className="sm:col-span-2 lg:col-span-2 flex justify-end">
             <button
               type="submit"
-              className="h-10 rounded-xl bg-[#0F766E] px-5 text-xs font-semibold text-white hover:bg-[#0D625B]"
+              className="h-10 rounded-xl bg-[#0B6B56] px-5 text-xs font-semibold text-white hover:bg-[#085443]"
             >
               Save &amp; Connect Email Account
             </button>
@@ -892,24 +892,24 @@ Quick Install Options:
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* 3. Unified Tier Billing & Payment Processor */}
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+        <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+              <Sparkles className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
               Subscription &amp; Self-Serve Billing
             </h2>
-            <span className="font-mono text-xs font-bold uppercase text-[#0F766E] dark:text-emerald-400">
+            <span className="font-mono text-xs font-bold uppercase text-[#0B6B56] dark:text-[#8DF4D6]">
               {formatTierLabel(profile?.subscriptionTier ?? 'free')}
             </span>
           </div>
 
           {billingStatus && (
-            <p className="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-[#0F766E] dark:text-emerald-400">
+            <p className="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">
               {billingStatus}
             </p>
           )}
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#090D16] p-3.5 space-y-1 text-xs">
+          <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50/70 dark:bg-[#050911] p-3.5 space-y-1 text-xs">
             <p className="font-semibold text-slate-900 dark:text-white">
               Checkout Processor: {processorMeta.name} ({processorMeta.typeLabel})
             </p>
@@ -924,16 +924,16 @@ Quick Install Options:
 
           {profile?.subscriptionTier !== 'vip_lifetime' && (
             <div className="space-y-3">
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#090D16] p-3 space-y-1.5">
+              <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50/70 dark:bg-[#050911] p-3 space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <Tag className="h-3.5 w-3.5 text-[#0F766E] dark:text-emerald-400 shrink-0" />
+                  <Tag className="h-3.5 w-3.5 text-[#0B6B56] dark:text-[#8DF4D6] shrink-0" />
                   <input
                     type="text"
                     aria-label="Billing promo code"
                     value={promoInput}
                     onChange={(e) => setPromoInput(e.target.value)}
                     placeholder="Have a promo code? (e.g. PROBATE50)"
-                    className="flex-1 min-w-0 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] px-2.5 font-mono text-xs uppercase text-slate-900 dark:text-white"
+                    className="flex-1 min-w-0 h-8 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] px-2.5 font-mono text-xs uppercase text-slate-900 dark:text-white"
                   />
                   {appliedPromoCode ? (
                     <button
@@ -943,7 +943,7 @@ Quick Install Options:
                         setPromoInput('');
                         setPromoFeedback(null);
                       }}
-                      className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                      className="h-8 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
                     >
                       Clear
                     </button>
@@ -951,7 +951,7 @@ Quick Install Options:
                     <button
                       type="button"
                       onClick={handleApplyPromo}
-                      className="h-8 rounded-lg bg-[#0F766E] px-3 text-xs font-semibold text-white hover:bg-[#0D625B]"
+                      className="h-8 rounded-lg bg-[#0B6B56] px-3 text-xs font-semibold text-white hover:bg-[#085443]"
                     >
                       Apply
                     </button>
@@ -961,7 +961,7 @@ Quick Install Options:
                   <p
                     className={`text-[11px] font-semibold ${
                       promoFeedback.ok
-                        ? 'text-[#0F766E] dark:text-emerald-400'
+                        ? 'text-[#0B6B56] dark:text-[#8DF4D6]'
                         : 'text-amber-600 dark:text-amber-400'
                     }`}
                   >
@@ -981,7 +981,7 @@ Quick Install Options:
                           `${effectiveTrialDays}-Day Free Trial of Prob8 Pro ($${proPreview.grossUsd}/mo after trial) activated.`
                         );
                       }}
-                      className="h-10 rounded-xl bg-[#0F766E] px-3 text-xs font-semibold text-white hover:bg-[#0D625B]"
+                      className="h-10 rounded-xl bg-[#0B6B56] px-3 text-xs font-semibold text-white hover:bg-[#085443]"
                     >
                       Start {effectiveTrialDays}-Day Free Trial
                     </button>
@@ -993,7 +993,7 @@ Quick Install Options:
                           `Prob8 Pro ($${proPreview.grossUsd}/mo) processed via ${processorMeta.name}.`
                         );
                       }}
-                      className="h-10 rounded-xl bg-slate-900 dark:bg-emerald-600 px-3 text-xs font-semibold text-white"
+                      className="h-10 rounded-xl bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-3 text-xs font-semibold text-white"
                     >
                       Upgrade Pro (${proPreview.grossUsd}/mo)
                     </button>
@@ -1008,7 +1008,7 @@ Quick Install Options:
                       `Prob8 Lifetime ($${lifetimePreview.grossUsd} One-Time) unlocked permanently via ${processorMeta.name}.`
                     );
                   }}
-                  className="sm:col-span-2 h-10 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-4 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20"
+                  className="sm:col-span-2 h-10 rounded-xl border border-[#0B6B56]/40 dark:border-[#4ECBA8]/35 bg-[#E8FAF4] dark:bg-[#4ECBA8]/15 px-4 text-xs font-bold text-[#0B6B56] dark:text-[#8DF4D6] hover:bg-[#085443]/20"
                 >
                   Unlock Prob8 Lifetime (${lifetimePreview.grossUsd} One-Time — Zero Recurring Fees)
                 </button>
@@ -1033,7 +1033,7 @@ Quick Install Options:
             <button
               type="button"
               onClick={onOpenSupport}
-              className="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="w-full h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               Billing Question, Suggestion, or Refund Request &rarr;
             </button>
@@ -1041,13 +1041,13 @@ Quick Install Options:
         </section>
 
         {/* 4. Single Push Notifications Toggle & Android/iOS Distribution */}
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+        <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Smartphone className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+            <Smartphone className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
             Push Alerts &amp; Mobile App Distribution
           </h2>
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3">
+          <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-3.5 flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold text-slate-900 dark:text-white">
                 Instant Push Notifications
@@ -1064,8 +1064,8 @@ Quick Install Options:
               onClick={() => void handleToggleWebPush()}
               className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold shrink-0 transition-colors ${
                 isPushActive
-                  ? 'bg-[#0F766E] text-white'
-                  : 'border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-[#090D16] text-slate-700 dark:text-slate-200'
+                  ? 'bg-[#0B6B56] text-white'
+                  : 'border border-[#E2EBEB] dark:border-[#172A46] bg-slate-100 dark:bg-[#050911] text-slate-700 dark:text-slate-200'
               }`}
             >
               <Bell className="h-3.5 w-3.5" />
@@ -1073,10 +1073,10 @@ Quick Install Options:
             </button>
           </div>
           {pushStatus && (
-            <p className="text-xs font-medium text-[#0F766E] dark:text-emerald-400">{pushStatus}</p>
+            <p className="text-xs font-medium text-[#0B6B56] dark:text-[#8DF4D6]">{pushStatus}</p>
           )}
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2">
+          <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-900 dark:text-white">
                 Android Direct APK &amp; Google Play Bundle
@@ -1084,7 +1084,7 @@ Quick Install Options:
               <button
                 type="button"
                 onClick={handleDownloadAndroidBundle}
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-slate-800 dark:text-white"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] px-3 text-xs font-semibold text-slate-800 dark:text-white"
               >
                 <Download className="h-3.5 w-3.5" />
                 Download APK Guide
@@ -1096,7 +1096,7 @@ Quick Install Options:
           </div>
 
           <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#0F766E] dark:text-emerald-400" />
+            <ShieldCheck className="h-3.5 w-3.5 text-[#0B6B56] dark:text-[#8DF4D6]" />
             {hasProAccess
               ? 'Full Pro Telemetry, Built-In Skip Trace & Prob8 Underwriting Active'
               : 'Free Tier Active ($0/mo)'}
@@ -1107,11 +1107,11 @@ Quick Install Options:
       {/* 5. Comprehensive Notification Preferences Matrix */}
       <section
         aria-label="Notification Preferences Matrix"
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-5"
+        className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-5"
       >
         <div>
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Bell className="h-4 w-4 text-[#0F766E] dark:text-emerald-400" />
+            <Bell className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
             Comprehensive Notification &amp; Alert Toggles
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1198,7 +1198,7 @@ Quick Install Options:
             return (
               <label
                 key={item.key}
-                className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#090D16] p-3.5 cursor-pointer hover:border-[#0F766E]/40 transition-colors"
+                className="flex items-start justify-between gap-3 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50/70 dark:bg-[#050911] p-3.5 cursor-pointer hover:border-[#0B6B56]/40 transition-colors"
               >
                 <div className="space-y-0.5 pr-2">
                   <span className="block font-semibold text-slate-900 dark:text-white">
@@ -1212,7 +1212,7 @@ Quick Install Options:
                   type="checkbox"
                   checked={enabled}
                   onChange={() => handleToggleNotification(item.key)}
-                  className="mt-1 h-4 w-4 rounded accent-[#0F766E] shrink-0"
+                  className="mt-1 h-4 w-4 rounded accent-[#0B6B56] shrink-0"
                 />
               </label>
             );

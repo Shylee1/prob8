@@ -1,6 +1,6 @@
 export interface MediaGalleryResolution {
-  mode: 'photos' | 'streetview_satellite';
-  selectedSource: 'zillow' | 'redfin' | 'google_maps';
+  mode: 'photos' | 'satellite_fallback';
+  selectedSource: 'zillow' | 'redfin' | 'satellite';
   photos: string[];
   zillowRealCount: number;
   redfinRealCount: number;
@@ -17,14 +17,15 @@ const GENERIC_PLACEHOLDER_PATTERNS = [
   /map[_-]?thumb/i,
   /satellite[_-]?thumb/i,
   /tile\.openstreetmap/i,
+  /arcgisonline\.com/i,
   /placeholder\.com/i,
   /unsplash\.com/i,
   /picsum\.photos/i,
 ];
 
 /**
- * Checks whether a candidate image URL represents a genuine uploaded property photograph
- * rather than a generic map thumbnail, Street View static tile, or empty placeholder.
+ * Checks whether a candidate image URL represents a genuine Zillow or Redfin exterior/interior
+ * photograph (including their auto-captured street-front image when no interior gallery exists).
  */
 export function isRealPropertyPhoto(url: string | null | undefined): boolean {
   if (!url || typeof url !== 'string') return false;
@@ -37,12 +38,12 @@ export function isRealPropertyPhoto(url: string | null | undefined): boolean {
 }
 
 /**
- * Enforces the strict Zillow / Redfin 3-image threshold logic:
- * - Inspect real uploaded photo counts from Zillow and Redfin.
- * - If a source has 0 photos OR <= 3 generic/minimal images, skip that source and fall back
- *   to the other source if it contains > 3 genuine uploaded property photos.
- * - If neither source has > 3 genuine photos, fall back cleanly to interactive Google Street View
- *   and real-time Satellite View so broken images or map thumbnails are never shown in the carousel.
+ * Property Imagery Resolver:
+ * 1. Prioritizes Zillow when it has > 3 listing photos.
+ * 2. Falls back to Redfin when it has > 3 listing photos.
+ * 3. When neither has > 3 uploaded listing photos, pulls any available Zillow or Redfin
+ *    front-of-property street photo (>= 1 real image) so properties always display imagery.
+ * 4. If 0 images exist on both portals, displays live 19x Satellite aerial imagery.
  */
 export function resolveSmartPropertyMedia(
   zillowPhotos: string[] = [],
@@ -58,7 +59,7 @@ export function resolveSmartPropertyMedia(
       photos: zillowReal,
       zillowRealCount: zillowReal.length,
       redfinRealCount: redfinReal.length,
-      reason: `Loaded ${zillowReal.length} verified photos from Zillow.`,
+      reason: `Loaded ${zillowReal.length} photos from Zillow.`,
     };
   }
 
@@ -69,16 +70,29 @@ export function resolveSmartPropertyMedia(
       photos: redfinReal,
       zillowRealCount: zillowReal.length,
       redfinRealCount: redfinReal.length,
-      reason: `Skipped Zillow (${zillowReal.length} <= 3 threshold) and loaded ${redfinReal.length} verified photos from Redfin.`,
+      reason: `Loaded ${redfinReal.length} photos from Redfin.`,
+    };
+  }
+
+  if (zillowReal.length > 0 || redfinReal.length > 0) {
+    const useZillow = zillowReal.length >= redfinReal.length;
+    const chosen = useZillow ? zillowReal : redfinReal;
+    return {
+      mode: 'photos',
+      selectedSource: useZillow ? 'zillow' : 'redfin',
+      photos: chosen,
+      zillowRealCount: zillowReal.length,
+      redfinRealCount: redfinReal.length,
+      reason: `Loaded ${chosen.length} front-exterior image${chosen.length > 1 ? 's' : ''} from ${useZillow ? 'Zillow' : 'Redfin'}.`,
     };
   }
 
   return {
-    mode: 'streetview_satellite',
-    selectedSource: 'google_maps',
+    mode: 'satellite_fallback',
+    selectedSource: 'satellite',
     photos: [],
-    zillowRealCount: zillowReal.length,
-    redfinRealCount: redfinReal.length,
-    reason: `Neither Zillow (${zillowReal.length}) nor Redfin (${redfinReal.length}) exceeded the 3-photo threshold; displaying live Google Street View & Satellite imagery.`,
+    zillowRealCount: 0,
+    redfinRealCount: 0,
+    reason: 'No Zillow or Redfin photos found; displaying 19x aerial satellite parcel view.',
   };
 }

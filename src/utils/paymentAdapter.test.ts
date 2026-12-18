@@ -7,7 +7,6 @@ import {
   exportLedgerToCsv,
   extractReferralParams,
   formatTierLabel,
-  getLemonSqueezyAffiliateId,
   isEligibleForAffiliatePayout,
   validatePromoCode,
 } from './paymentAdapter';
@@ -18,8 +17,8 @@ test('formatTierLabel returns unified clear tier names without VIP confusion', (
   assert.equal(formatTierLabel('vip_lifetime'), 'Prob8 Lifetime ($699)');
 });
 
-test('calculateCheckoutTotals calculates $79 Pro and $699 Lifetime via Lemon Squeezy and trials at $0', () => {
-  const pro = calculateCheckoutTotals({ plan: 'pro', processor: 'lemonsqueezy' });
+test('calculateCheckoutTotals calculates $79 Pro and $699 Lifetime via Paddle and trials at $0', () => {
+  const pro = calculateCheckoutTotals({ plan: 'pro', processor: 'paddle' });
   assert.equal(pro.grossUsd, 79);
   assert.equal(pro.feeUsd, 4.45);
   assert.equal(pro.netUsd, 74.55);
@@ -63,7 +62,7 @@ test('exportLedgerToCsv generates valid CSV header and rows', () => {
       userId: 'u-1',
       userEmail: 'buyer@example.com',
       plan: 'Prob8 Lifetime ($699)',
-      processor: 'lemonsqueezy',
+      processor: 'paddle',
       grossUsd: 699,
       feeUsd: 35.45,
       netUsd: 663.55,
@@ -71,7 +70,7 @@ test('exportLedgerToCsv generates valid CSV header and rows', () => {
     },
   ]);
   assert.match(csv, /Transaction ID,Date,User Email/);
-  assert.match(csv, /txn-1,2026-11-14,buyer@example\.com,Prob8 Lifetime \(\$699\),lemonsqueezy,,699\.00,35\.45,663\.55,paid,/);
+  assert.match(csv, /txn-1,2026-11-14,buyer@example\.com,Prob8 Lifetime \(\$699\),paddle,,699\.00,35\.45,663\.55,paid,/);
 });
 
 test('validatePromoCode validates active, paused, exhausted, expired, and unknown codes', () => {
@@ -131,35 +130,16 @@ test('validatePromoCode validates active, paused, exhausted, expired, and unknow
   assert.equal(validatePromoCode('DOESNOTEXIST', promos, refDate).ok, false);
 });
 
-test('extractReferralParams parses ?ref= and Lemon Squeezy ?aff= parameters cleanly', () => {
+test('extractReferralParams parses ?ref= parameter cleanly', () => {
   assert.deepEqual(extractReferralParams('?ref=founder8'), {
     refCode: 'FOUNDER8',
-    lemonSqueezyAffId: undefined,
   });
-  assert.deepEqual(extractReferralParams('?aff=ls_9921a'), {
-    refCode: undefined,
-    lemonSqueezyAffId: 'ls_9921a',
-  });
-  assert.deepEqual(extractReferralParams('?ref=vip10&aff=7788'), {
+  assert.deepEqual(extractReferralParams('?ref=vip10'), {
     refCode: 'VIP10',
-    lemonSqueezyAffId: '7788',
   });
   assert.deepEqual(extractReferralParams(''), {
     refCode: undefined,
-    lemonSqueezyAffId: undefined,
   });
-});
-
-test('getLemonSqueezyAffiliateId reads LemonSqueezy.Affiliate.GetId() safely', () => {
-  assert.equal(getLemonSqueezyAffiliateId({}), undefined);
-  assert.equal(
-    getLemonSqueezyAffiliateId({ LemonSqueezy: { Affiliate: { GetId: () => 'aff_12345' } } }),
-    'aff_12345'
-  );
-  assert.equal(
-    getLemonSqueezyAffiliateId({ LemonSqueezy: { Affiliate: { GetId: () => 90210 } } }),
-    '90210'
-  );
 });
 
 

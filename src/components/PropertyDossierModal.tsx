@@ -1,10 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Map as GoogleMap,
-  useMap,
-  useMapsLibrary,
-} from '@vis.gl/react-google-maps';
-import {
+  BarChart2,
   Bell,
   BookOpen,
   Briefcase,
@@ -21,6 +17,7 @@ import {
   Landmark,
   Lock,
   Mail,
+  MapPin,
   Maximize2,
   Scale,
   Send,
@@ -52,7 +49,8 @@ import {
 import { getProbateUrgencyBadge } from '../utils/probateTiming';
 import { buildLocalizedLoiTemplate, getCountyResourcesForProperty } from '../utils/countyResources';
 import { formatCurrency, formatDateShort } from '../utils/formatters';
-import { SafeMapMarker } from './SafeMapMarker';
+import { sanitizeEmail, sanitizeText } from '../utils/sanitizer';
+import { OpenMap } from './OpenMap';
 import { StreetViewPanel } from './StreetViewPanel';
 
 interface PropertyDossierModalProps {
@@ -95,6 +93,7 @@ interface PropertyDossierModalProps {
   onToggleWatchAuction: (propertyId: string) => void;
   onPlaceAuctionBid: (propertyId: string, bidAmount: number) => Promise<void>;
   onOpenPersonInCrm: (personId: string) => void;
+  onOpenMarketResearch?: (property: PropertyRecord) => void;
   onOpenUpgradeModal: () => void;
 }
 
@@ -137,7 +136,7 @@ const ProbateComplianceGuidancePanel: React.FC<{ property: PropertyRecord }> = (
   return (
     <section
       aria-label="Probate Investor Rules, Tips and Contact Windows"
-      className="lg:col-span-12 rounded-2xl border border-amber-500/30 dark:border-amber-500/25 bg-amber-50/70 dark:bg-[#111827] p-5 sm:p-6 space-y-4"
+      className="lg:col-span-12 rounded-2xl border border-amber-500/30 dark:border-amber-500/25 bg-amber-50/70 dark:bg-[#08101C] p-5 sm:p-6 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -151,15 +150,15 @@ const ProbateComplianceGuidancePanel: React.FC<{ property: PropertyRecord }> = (
         </span>
       </div>
 
-      <div className="rounded-xl border border-amber-500/25 bg-white/80 dark:bg-[#090D16] p-3.5 text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
+      <div className="rounded-xl border border-amber-500/25 bg-white/80 dark:bg-[#050911] p-3.5 text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
         <span className="font-bold text-amber-800 dark:text-amber-300">Stage Strategy: </span>
         {timingNote}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#090D16] p-4 space-y-2">
+        <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] p-4 space-y-2">
           <p className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-            <Clock className="h-3.5 w-3.5 text-[#0F766E] dark:text-emerald-400" />
+            <Clock className="h-3.5 w-3.5 text-[#0B6B56] dark:text-[#8DF4D6]" />
             Permissible Contact Windows (TCPA)
           </p>
           <ul className="space-y-1.5 text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -170,9 +169,9 @@ const ProbateComplianceGuidancePanel: React.FC<{ property: PropertyRecord }> = (
           </ul>
         </div>
 
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#090D16] p-4 space-y-2">
+        <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] p-4 space-y-2">
           <p className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-            <Landmark className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+            <Landmark className="h-3.5 w-3.5 text-[#0B6B56] dark:text-[#8DF4D6]" />
             Court Authority &amp; Deal Verification
           </p>
           <ul className="space-y-1.5 text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -183,7 +182,7 @@ const ProbateComplianceGuidancePanel: React.FC<{ property: PropertyRecord }> = (
           </ul>
         </div>
 
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#090D16] p-4 space-y-2">
+        <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] p-4 space-y-2">
           <p className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
             <ShieldAlert className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
             New Investor Pointers &amp; Disclosures
@@ -200,125 +199,66 @@ const ProbateComplianceGuidancePanel: React.FC<{ property: PropertyRecord }> = (
   );
 };
 
-const HAS_GOOGLE_MAPS_KEY = Boolean((import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim());
-
-const LiveSatelliteMap: React.FC<{
-  lat: number;
-  lng: number;
-  address: string;
-}> = ({ lat, lng, address }) => {
-  const map = useMap('dossier-satellite-map');
-  const geocodingLib = useMapsLibrary('geocoding');
-  const [resolvedPos, setResolvedPos] = useState<{ lat: number; lng: number }>({ lat, lng });
-  const [mapsFailed, setMapsFailed] = useState<boolean>(() =>
-    Boolean((window as unknown as { __prob8MapsUnavailable?: boolean }).__prob8MapsUnavailable)
-  );
-
-  useEffect(() => {
-    const onQuota = () => setMapsFailed(true);
-    window.addEventListener('gmp-quota-exceeded', onQuota);
-    return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
-  }, []);
-
-  useEffect(() => {
-    setResolvedPos({ lat, lng });
-  }, [lat, lng, address]);
-
-  useEffect(() => {
-    if (mapsFailed || !geocodingLib || !address.trim() || address.startsWith('GPS ')) return;
-    let cancelled = false;
-    const geocoder = new geocodingLib.Geocoder();
-    geocoder
-      .geocode({ address })
-      .then((res: { results?: Array<{ geometry?: { location?: { lat(): number; lng(): number } } }> }) => {
-        const loc = res.results?.[0]?.geometry?.location;
-        if (!cancelled && loc) {
-          const gLat = loc.lat();
-          const gLng = loc.lng();
-          if (Math.hypot(gLat - lat, gLng - lng) < 0.25) {
-            setResolvedPos({ lat: gLat, lng: gLng });
-          }
-        }
-      })
-      .catch(() => {
-        // fallback cleanly to provided coords
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [mapsFailed, geocodingLib, address, lat, lng]);
-
-  useEffect(() => {
-    if (!map) return;
-    map.setMapTypeId('hybrid');
-    map.setCenter(resolvedPos);
-    map.setZoom(19);
-  }, [map, resolvedPos]);
-
-  if (mapsFailed) {
-    return (
-      <div className="flex h-[340px] sm:h-[400px] flex-col items-center justify-center rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-900 p-6 text-center text-white">
-        <Compass className="h-7 w-7 text-[#5EEAD4]" />
-        <p className="mt-3 text-sm font-semibold">Satellite Parcel Coordinates Locked</p>
-        <p className="mt-1 text-xs text-slate-300">{address} ({resolvedPos.lat.toFixed(5)}, {resolvedPos.lng.toFixed(5)})</p>
-        <a
-          href={`https://www.google.com/maps/@${resolvedPos.lat},${resolvedPos.lng},19z/data=!3m1!1e3`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0D625B]"
-        >
-          Open Satellite in Google Maps
-          <ExternalLink className="h-3 w-3" />
-        </a>
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative h-[340px] sm:h-[400px] overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800">
-      <GoogleMap
-        id="dossier-satellite-map"
-        defaultCenter={resolvedPos}
-        defaultZoom={19}
-        mapTypeId="hybrid"
-        gestureHandling="greedy"
-        internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-        style={{ width: '100%', height: '100%' }}
-      >
-        <SafeMapMarker position={resolvedPos} color="#0F766E" />
-      </GoogleMap>
-      <div className="pointer-events-none absolute left-3 bottom-3 z-10 rounded-lg bg-slate-950/75 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
-        Zoom 19x Parcel Lock · {address}
-      </div>
-    </div>
-  );
-};
-
 const SatelliteViewPanel: React.FC<{
   lat: number;
   lng: number;
   address: string;
 }> = ({ lat, lng, address }) => {
-  if (!HAS_GOOGLE_MAPS_KEY) {
-    return (
-      <div className="flex h-[340px] sm:h-[400px] flex-col items-center justify-center rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-900 p-6 text-center text-white">
-        <Compass className="h-7 w-7 text-[#5EEAD4]" />
-        <p className="mt-3 text-sm font-semibold">Satellite Parcel Coordinates Locked</p>
-        <p className="mt-1 text-xs text-slate-300">{address} ({lat.toFixed(5)}, {lng.toFixed(5)})</p>
+  const [resolvedPos, setResolvedPos] = useState<{ lat: number; lng: number }>({ lat, lng });
+
+  useEffect(() => {
+    setResolvedPos({ lat, lng });
+    if (!address.trim() || address.startsWith('GPS ')) return;
+    let cancelled = false;
+    fetch(`/api/geocode?q=${encodeURIComponent(address)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((geo: { lat?: number; lng?: number } | null) => {
+        if (!cancelled && geo && typeof geo.lat === 'number' && typeof geo.lng === 'number') {
+          if (Math.hypot(geo.lat - lat, geo.lng - lng) < 0.25) {
+            setResolvedPos({ lat: geo.lat, lng: geo.lng });
+          }
+        }
+      })
+      .catch(() => {
+        // Fallback cleanly to provided coords
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [address, lat, lng]);
+
+  return (
+    <div className="relative h-[340px] sm:h-[400px] overflow-hidden rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-900">
+      <OpenMap
+        center={resolvedPos}
+        zoom={19}
+        mapMode="hybrid"
+        markers={[
+          {
+            id: 'dossier-sat-pin',
+            lat: resolvedPos.lat,
+            lng: resolvedPos.lng,
+            title: address,
+            color: '#0B6B56',
+            scale: 1.15,
+          },
+        ]}
+        className="h-full w-full min-h-[340px]"
+        ariaLabel={`Esri 19x Satellite Parcel Map for ${address}`}
+      />
+      <div className="pointer-events-none absolute left-3 bottom-7 z-[400] flex items-center gap-2 rounded-lg bg-slate-950/80 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+        <span>Zoom 19x Esri Satellite Lock · {address}</span>
         <a
-          href={`https://www.google.com/maps/@${lat},${lng},19z/data=!3m1!1e3`}
+          href={`https://www.openstreetmap.org/?mlat=${resolvedPos.lat}&mlon=${resolvedPos.lng}#map=19/${resolvedPos.lat}/${resolvedPos.lng}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0D625B]"
+          className="pointer-events-auto inline-flex items-center gap-1 text-[#8DF4D6] hover:underline"
         >
-          Open Satellite in Google Maps
-          <ExternalLink className="h-3 w-3" />
+          OSM <ExternalLink className="h-3 w-3" />
         </a>
       </div>
-    );
-  }
-
-  return <LiveSatelliteMap lat={lat} lng={lng} address={address} />;
+    </div>
+  );
 };
 
 export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
@@ -341,6 +281,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
   onToggleWatchAuction,
   onPlaceAuctionBid,
   onOpenPersonInCrm,
+  onOpenMarketResearch,
   onOpenUpgradeModal,
 }) => {
   const hasProAccess = subscriptionTier === 'pro' || subscriptionTier === 'vip_lifetime';
@@ -691,18 +632,21 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
 
   const handleSendUserEmail = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!emailTo.trim()) {
-      setEmailSendStatus('Enter a recipient email address first.');
+    const safeTo = sanitizeEmail(emailTo);
+    const safeSubject = sanitizeText(emailSubject, 180);
+    const safeBody = sanitizeText(emailBody, 3500);
+    if (!safeTo || !safeTo.includes('@')) {
+      setEmailSendStatus('Enter a valid recipient email address first.');
       return;
     }
     const provider = emailConfig?.provider ?? 'mailto';
     if (provider === 'mailto') {
-      const mailtoHref = `mailto:${encodeURIComponent(emailTo.trim())}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
+      const mailtoHref = `mailto:${encodeURIComponent(safeTo)}?subject=${encodeURIComponent(safeSubject)}&body=${encodeURIComponent(safeBody)}`;
       window.location.href = mailtoHref;
       onLogEngagement({
         propertyId: property.id,
         channel: 'email',
-        summary: `Opened email draft to ${emailTo.trim()} (${emailSubject})`,
+        summary: `Opened email draft to ${safeTo} (${safeSubject})`,
       });
       setEmailSendStatus('Opened default mail client & logged to property timeline.');
       return;
@@ -716,9 +660,9 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
         body: JSON.stringify({
           provider,
           fromEmail: emailConfig?.fromEmail || userEmail,
-          toEmail: emailTo.trim(),
-          subject: emailSubject,
-          body: emailBody,
+          toEmail: safeTo,
+          subject: safeSubject,
+          body: safeBody,
           apiKeyOrPassword: emailConfig?.apiKeyOrPassword,
         }),
       });
@@ -727,7 +671,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
       onLogEngagement({
         propertyId: property.id,
         channel: 'email',
-        summary: `Email sent via ${provider.toUpperCase()} to ${emailTo.trim()} (${emailSubject})`,
+        summary: `Email sent via ${provider.toUpperCase()} to ${safeTo} (${safeSubject})`,
       });
     } finally {
       setIsSendingEmail(false);
@@ -750,10 +694,10 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={`Property Dossier for ${property.address}`}
-        className="fixed inset-0 z-50 flex flex-col bg-[#F8FAFC] dark:bg-[#090D16] text-slate-900 dark:text-white transition-colors"
+        className="fixed inset-0 z-50 flex flex-col bg-[#FFFFFF] dark:bg-[#050911] text-slate-900 dark:text-white transition-colors"
       >
         {/* Top Dossier Header */}
-        <div className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] px-4 md:px-8 py-3.5">
+        <div className="border-b border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] px-4 md:px-8 py-3.5">
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -763,20 +707,39 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                 <span aria-hidden="true">·</span>
                 <span className="font-mono">{property.probateCaseNumber}</span>
                 <span aria-hidden="true">·</span>
-                <span className="font-semibold text-[#0F766E] dark:text-emerald-400">{urgency.label}</span>
+                <span className="font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">{urgency.label}</span>
               </div>
               <h2 className="mt-0.5 font-display text-lg md:text-xl font-bold text-slate-900 dark:text-white truncate">
                 {property.address}, {property.city}, {property.state} {property.zip}
               </h2>
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onOpenMarketResearch && (
+                <button
+                  type="button"
+                  onClick={() => onOpenMarketResearch(property)}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#0B6B56] whitespace-nowrap"
+                >
+                  <BarChart2 className="h-3.5 w-3.5 text-[#0B6B56] dark:text-[#8DF4D6]" />
+                  Market Research
+                </button>
+              )}
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${property.address}, ${property.city}, ${property.state} ${property.zip}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#0B6B56] whitespace-nowrap"
+              >
+                <MapPin className="h-3.5 w-3.5 text-[#0B6B56] dark:text-[#8DF4D6]" />
+                Google Maps
+              </a>
               {existingDeal ? (
                 <select
                   aria-label="Pipeline Stage"
                   value={existingDeal.stage}
                   onChange={(e) => onUpdateDealStage(existingDeal.id, e.target.value as PipelineStage)}
-                  className="h-10 rounded-xl border border-[#0F766E] bg-[#0F766E]/10 dark:bg-emerald-500/15 px-3 text-xs font-semibold text-[#0F766E] dark:text-emerald-400 focus:outline-none"
+                  className="h-10 rounded-xl border border-[#0B6B56] bg-[#0B6B56]/10 dark:bg-[#4ECBA8]/15 px-3 text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6] focus:outline-none"
                 >
                   {PIPELINE_STAGES.map((stage) => (
                     <option key={stage} value={stage}>{stage}</option>
@@ -794,7 +757,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                       strategyLabel: strategy.toUpperCase(),
                     })
                   }
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F766E] px-4 text-xs font-semibold text-white hover:bg-[#0D625B] transition-colors whitespace-nowrap"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0B6B56] px-4 text-xs font-semibold text-white hover:bg-[#085443] transition-colors whitespace-nowrap"
                 >
                   <Briefcase className="h-4 w-4" />
                   Save to Pipeline
@@ -804,7 +767,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Close Property Dossier"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -821,7 +784,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                   onClick={() => setActiveTab(tab.id)}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-slate-900 dark:bg-emerald-600 text-white'
+                      ? 'bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] text-white'
                       : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
@@ -846,13 +809,13 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{mediaResolution.reason}</p>
                     </div>
-                    <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] p-1">
+                    <div className="inline-flex rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-1">
                       {mediaResolution.mode === 'photos' && (
                         <button
                           type="button"
                           onClick={() => setMediaMode('gallery')}
                           className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
-                            mediaMode === 'gallery' ? 'bg-[#0F766E] text-white' : 'text-slate-600 dark:text-slate-300'
+                            mediaMode === 'gallery' ? 'bg-[#0B6B56] text-white' : 'text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           Photos ({mediaResolution.photos.length})
@@ -862,16 +825,16 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         type="button"
                         onClick={() => setMediaMode('streetview')}
                         className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
-                          mediaMode === 'streetview' ? 'bg-[#0F766E] text-white' : 'text-slate-600 dark:text-slate-300'
+                          mediaMode === 'streetview' ? 'bg-[#0B6B56] text-white' : 'text-slate-600 dark:text-slate-300'
                         }`}
                       >
-                        Google Street View
+                        Street &amp; Parcel View
                       </button>
                       <button
                         type="button"
                         onClick={() => setMediaMode('satellite')}
                         className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
-                          mediaMode === 'satellite' ? 'bg-[#0F766E] text-white' : 'text-slate-600 dark:text-slate-300'
+                          mediaMode === 'satellite' ? 'bg-[#0B6B56] text-white' : 'text-slate-600 dark:text-slate-300'
                         }`}
                       >
                         Satellite View
@@ -881,7 +844,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
 
                   {mediaMode === 'gallery' && mediaResolution.mode === 'photos' ? (
                     <div className="space-y-3">
-                      <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-900">
+                      <div className="relative overflow-hidden rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-900">
                         <img
                           src={mediaResolution.photos[photoIdx]}
                           alt={`${property.address} view ${photoIdx + 1}`}
@@ -940,8 +903,8 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                             aria-pressed={photoIdx === idx}
                             className={`relative h-16 w-24 shrink-0 overflow-hidden rounded-xl border transition-all ${
                               photoIdx === idx
-                                ? 'border-[#0F766E] ring-2 ring-[#0F766E] opacity-100'
-                                : 'border-slate-200 dark:border-slate-800 opacity-65 hover:opacity-100'
+                                ? 'border-[#0B6B56] ring-2 ring-[#0B6B56] opacity-100'
+                                : 'border-[#E2EBEB] dark:border-[#172A46] opacity-65 hover:opacity-100'
                             }`}
                           >
                             <img
@@ -969,17 +932,19 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                     />
                   )}
 
-                  {/* Live Auction Watch & In-App Bidding Hub */}
+                  {/* Localized County Sheriff Sale & Official Portal Hub */}
                   {property.auctionData && (
-                    <section className="rounded-2xl border border-indigo-500/30 bg-indigo-500/5 dark:bg-[#111827] p-5 space-y-4">
+                    <section className="rounded-2xl border border-[#0B6B56]/30 dark:border-[#4ECBA8]/30 bg-[#F6F9FA] dark:bg-[#08101C] p-5 space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                            <Gavel className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                            {property.auctionData.auctionType} · {property.auctionData.auctionPortalName}
+                            <Gavel className="h-4 w-4 text-[#0B6B56] dark:text-[#8DF4D6]" />
+                            {property.auctionData.auctionType} · {countyResources.sheriffSale.officeName}
                           </h3>
                           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            Closes {formatDateShort(property.auctionData.endsAt)} · Deposit Required {formatCurrency(property.auctionData.depositRequired)}
+                            {countyResources.sheriffSale.typicalSaleDuration} · Sale Date{' '}
+                            {formatDateShort(property.auctionData.startsAt)} · Min Deposit{' '}
+                            {formatCurrency(property.auctionData.depositRequired)}
                           </p>
                         </div>
                         <button
@@ -987,70 +952,107 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           onClick={() => onToggleWatchAuction(property.id)}
                           className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold ${
                             property.isWatchedAuction
-                              ? 'bg-indigo-600 text-white'
-                              : 'border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300'
+                              ? 'bg-[#0B6B56] text-white'
+                              : 'border border-[#E2EBEB] dark:border-[#172A46] text-[#0B6B56] dark:text-[#8DF4D6]'
                           }`}
                         >
                           <Bell className="h-3.5 w-3.5" />
-                          {property.isWatchedAuction ? 'Watching Live Auction' : 'Watch Live Auction'}
+                          {property.isWatchedAuction ? 'Sale Reminder Set' : 'Watch Sale Date'}
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-3 font-mono text-xs">
-                        <div className="rounded-xl bg-white dark:bg-[#090D16] border border-slate-200 dark:border-slate-800 p-3">
-                          <span className="font-sans text-slate-500 dark:text-slate-400">Opening Bid</span>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs">
+                        <div className="rounded-xl bg-white dark:bg-[#050911] border border-[#E2EBEB] dark:border-[#172A46] p-3">
+                          <span className="font-sans text-slate-500 dark:text-slate-400">Opening / Min Bid</span>
                           <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white tabular-nums">
-                            {formatCurrency(property.auctionData.openingBid)}
+                            {property.auctionData.openingBid > 0
+                              ? formatCurrency(property.auctionData.openingBid)
+                              : 'Verify on County Notice'}
                           </p>
                         </div>
-                        <div className="rounded-xl bg-white dark:bg-[#090D16] border border-slate-200 dark:border-slate-800 p-3">
-                          <span className="font-sans text-slate-500 dark:text-slate-400">Current High Bid</span>
-                          <p className="mt-0.5 text-sm font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
-                            {formatCurrency(property.auctionData.currentBid)}
+                        <div className="rounded-xl bg-white dark:bg-[#050911] border border-[#E2EBEB] dark:border-[#172A46] p-3">
+                          <span className="font-sans text-slate-500 dark:text-slate-400">Sale Format</span>
+                          <p className="mt-0.5 text-xs font-bold text-[#0B6B56] dark:text-[#8DF4D6]">
+                            {countyResources.sheriffSale.typicalSaleDuration}
                           </p>
                         </div>
-                        <div className="rounded-xl bg-white dark:bg-[#090D16] border border-slate-200 dark:border-slate-800 p-3">
-                          <span className="font-sans text-slate-500 dark:text-slate-400">Bid Count</span>
+                        <div className="rounded-xl bg-white dark:bg-[#050911] border border-[#E2EBEB] dark:border-[#172A46] p-3">
+                          <span className="font-sans text-slate-500 dark:text-slate-400">Bidder Deposit</span>
                           <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white tabular-nums">
-                            {property.auctionData.bidCount} ({property.auctionData.reserveMet ? 'Reserve Met' : 'Reserve Unmet'})
+                            {formatCurrency(property.auctionData.depositRequired)}
                           </p>
                         </div>
                       </div>
 
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        {property.auctionData.rulesSummary}
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-3 border-t border-indigo-500/20 pt-3">
-                        <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={auctionRegistered}
-                            onChange={(e) => setAuctionRegistered(e.target.checked)}
-                            className="h-4 w-4 accent-indigo-600"
-                          />
-                          Confirm {formatCurrency(property.auctionData.depositRequired)} county bidder registration
-                        </label>
-                        <div className="flex items-center gap-2 ml-auto">
-                          <input
-                            type="number"
-                            aria-label="In-app auction bid amount"
-                            value={customBid}
-                            onChange={(e) => setCustomBid(Number(e.target.value) || 0)}
-                            className="w-28 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono text-xs text-slate-900 dark:text-white"
-                          />
-                          <button
-                            type="button"
-                            disabled={isBidding}
-                            onClick={handleSubmitBid}
-                            className="h-9 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-500"
-                          >
-                            {isBidding ? 'Submitting...' : 'Place Bid'}
-                          </button>
-                        </div>
+                      <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <p>
+                          <span className="font-semibold text-slate-800 dark:text-white">State Statutory Schedule:</span>{' '}
+                          {property.auctionData.saleScheduleNote || countyResources.sheriffSale.statutorySchedule}
+                        </p>
+                        <p>
+                          <span className="font-semibold text-slate-800 dark:text-white">Bidder Enrollment Rule:</span>{' '}
+                          {countyResources.sheriffSale.registrationRequirement}
+                        </p>
                       </div>
+
+                      <div className="flex flex-wrap items-center gap-2 border-t border-[#0B6B56]/20 dark:border-[#4ECBA8]/20 pt-3">
+                        <a
+                          href={property.auctionData.portalUrl || countyResources.sheriffSale.portalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B6B56] hover:bg-[#085443] dark:bg-[#4ECBA8] dark:hover:bg-[#8DF4D6] px-3.5 text-xs font-semibold text-white dark:text-[#050911] whitespace-nowrap"
+                        >
+                          Open County Sheriff Portal
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                        <a
+                          href={property.auctionData.registrationUrl || countyResources.sheriffSale.registrationUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3.5 text-xs font-semibold text-[#08101C] dark:text-[#8DF4D6] hover:border-[#0B6B56] whitespace-nowrap"
+                        >
+                          County Bidder Registration
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+
+                      {property.auctionData.isVerifiedLivePortal && property.auctionData.portalUrl ? (
+                        <div className="flex flex-wrap items-center gap-3 border-t border-[#0B6B56]/15 pt-3">
+                          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={auctionRegistered}
+                              onChange={(e) => setAuctionRegistered(e.target.checked)}
+                              className="h-4 w-4 accent-[#0B6B56] dark:accent-[#4ECBA8]"
+                            />
+                            Confirm active bidder registration on county portal
+                          </label>
+                          <div className="flex items-center gap-2 ml-auto">
+                            <input
+                              type="number"
+                              aria-label="In-app auction bid amount"
+                              value={customBid}
+                              onChange={(e) => setCustomBid(Number(e.target.value) || 0)}
+                              className="w-28 h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono text-xs text-slate-900 dark:text-white"
+                            />
+                            <button
+                              type="button"
+                              disabled={isBidding}
+                              onClick={handleSubmitBid}
+                              className="h-9 rounded-xl bg-[#0B6B56] hover:bg-[#085443] dark:bg-[#4ECBA8] dark:hover:bg-[#8DF4D6] px-4 text-xs font-semibold text-white dark:text-[#050911]"
+                            >
+                              {isBidding ? 'Logging...' : 'Log Portal Bid'}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          County sheriff sales require official bidder registration and deposit directly through the{' '}
+                          {countyResources.county}, {countyResources.state} portal above prior to auction day.
+                        </p>
+                      )}
                       {bidNotice && (
-                        <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">{bidNotice}</p>
+                        <p className="text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">{bidNotice}</p>
                       )}
                     </section>
                   )}
@@ -1058,7 +1060,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
 
                 {/* Right Valuation + Connected People */}
                 <div className="lg:col-span-5 space-y-4">
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5">
+                  <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-5">
                     <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                       Valuation, Probate Pricing &amp; Equity Snapshot
                     </h3>
@@ -1071,13 +1073,13 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                       </div>
                       <div>
                         <p className="text-xs text-slate-500 dark:text-slate-400">Probate Asking Price</p>
-                        <p className="mt-0.5 font-mono text-xl font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                        <p className="mt-0.5 font-mono text-xl font-bold text-[#0B6B56] dark:text-[#8DF4D6] tabular-nums">
                           {formatCurrency(property.probatePrice)}
                         </p>
                       </div>
                       <div>
                         <p className="text-xs text-slate-500 dark:text-slate-400">Estimated Equity</p>
-                        <p className="mt-0.5 font-mono text-sm font-bold text-[#0F766E] dark:text-emerald-400 tabular-nums">
+                        <p className="mt-0.5 font-mono text-sm font-bold text-[#0B6B56] dark:text-[#8DF4D6] tabular-nums">
                           {formatCurrency(property.estimatedEquity)} ({property.equityPct}%)
                         </p>
                       </div>
@@ -1091,8 +1093,10 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
 
                     <div className="mt-4 border-t border-slate-100 dark:border-slate-800 pt-4 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
                       <p>
-                        <span className="font-semibold text-slate-800 dark:text-white">Specs:</span> {property.propertyType} ·{' '}
-                        {property.beds} bd / {property.baths} ba · {property.sqft.toLocaleString()} sqft · Built {property.yearBuilt}
+                        <span className="font-semibold text-slate-800 dark:text-white">Specs:</span> {property.propertyType}
+                        {property.beds > 0 || property.baths > 0 ? ` · ${property.beds} bd / ${property.baths} ba` : ''}
+                        {property.sqft > 0 ? ` · ${property.sqft.toLocaleString()} sqft` : ' · Living area pending assessor'}
+                        {property.yearBuilt > 0 ? ` · Built ${property.yearBuilt}` : ''}
                       </p>
                       <p>
                         <span className="font-semibold text-slate-800 dark:text-white">Probate Court:</span> {property.courtName} (Filed{' '}
@@ -1106,7 +1110,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                   </div>
 
                   {/* Full Zillow & Redfin Listing Intelligence on Overview */}
-                  <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-4">
+                  <section className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                         Zillow &amp; Redfin Listing Intelligence
@@ -1116,7 +1120,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           href={property.zillowData.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[#0F766E] dark:text-emerald-400 hover:underline"
+                          className="inline-flex items-center gap-1 text-[#0B6B56] dark:text-[#8DF4D6] hover:underline"
                         >
                           Zillow <ExternalLink className="h-3 w-3" />
                         </a>
@@ -1124,7 +1128,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           href={property.redfinData.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline"
+                          className="inline-flex items-center gap-1 text-[#0B6B56] dark:text-[#8DF4D6] hover:underline"
                         >
                           Redfin <ExternalLink className="h-3 w-3" />
                         </a>
@@ -1132,28 +1136,30 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                     </div>
 
                     <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                      <div className="rounded-xl bg-slate-50 dark:bg-[#090D16] p-3">
+                      <div className="rounded-xl bg-slate-50 dark:bg-[#050911] p-3">
                         <dt className="text-slate-500 dark:text-slate-400">Zestimate</dt>
                         <dd className="mt-0.5 font-mono text-sm font-bold text-slate-900 dark:text-white tabular-nums">
                           {formatCurrency(property.zillowData.estimate)}
                         </dd>
                       </div>
-                      <div className="rounded-xl bg-slate-50 dark:bg-[#090D16] p-3">
+                      <div className="rounded-xl bg-slate-50 dark:bg-[#050911] p-3">
                         <dt className="text-slate-500 dark:text-slate-400">Redfin Estimate</dt>
                         <dd className="mt-0.5 font-mono text-sm font-bold text-slate-900 dark:text-white tabular-nums">
                           {formatCurrency(property.redfinData.estimate)}
                         </dd>
                       </div>
-                      <div className="rounded-xl bg-slate-50 dark:bg-[#090D16] p-3">
+                      <div className="rounded-xl bg-slate-50 dark:bg-[#050911] p-3">
                         <dt className="text-slate-500 dark:text-slate-400">Rent Zestimate</dt>
-                        <dd className="mt-0.5 font-mono text-sm font-bold text-[#0F766E] dark:text-emerald-400 tabular-nums">
+                        <dd className="mt-0.5 font-mono text-sm font-bold text-[#0B6B56] dark:text-[#8DF4D6] tabular-nums">
                           {formatCurrency(property.zillowData.rentEstimate ?? Math.round(property.avmValue * 0.0075))}/mo
                         </dd>
                       </div>
-                      <div className="rounded-xl bg-slate-50 dark:bg-[#090D16] p-3">
+                      <div className="rounded-xl bg-slate-50 dark:bg-[#050911] p-3">
                         <dt className="text-slate-500 dark:text-slate-400">Price / SqFt</dt>
                         <dd className="mt-0.5 font-mono text-sm font-bold text-slate-900 dark:text-white tabular-nums">
-                          ${property.zillowData.pricePerSqft ?? Math.round(property.avmValue / Math.max(1, property.sqft))}/sf
+                          {property.sqft > 0
+                            ? `$${property.zillowData.pricePerSqft ?? Math.round(property.avmValue / property.sqft)}/sf`
+                            : 'Pending SqFt'}
                         </dd>
                       </div>
                     </dl>
@@ -1222,7 +1228,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                   </section>
 
                   {/* Connected People */}
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5">
+                  <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-5">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                         Connected People ({linkedPeople.length})
@@ -1231,12 +1237,12 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         type="button"
                         onClick={handleSkipTrace}
                         disabled={isSkipTracing}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap"
                       >
                         {!hasProAccess ? (
                           <Lock className="h-3.5 w-3.5 text-amber-300" />
                         ) : (
-                          <Sparkles className="h-3.5 w-3.5 text-[#5EEAD4] dark:text-white" />
+                          <Sparkles className="h-3.5 w-3.5 text-[#8DF4D6] dark:text-white" />
                         )}
                         {isSkipTracing
                           ? 'Tracing...'
@@ -1265,7 +1271,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                             <button
                               type="button"
                               onClick={() => onOpenPersonInCrm(person.id)}
-                              className="text-xs font-semibold text-[#0F766E] dark:text-emerald-400 hover:underline shrink-0"
+                              className="text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6] hover:underline shrink-0"
                             >
                               Open Contact
                             </button>
@@ -1280,7 +1286,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           aria-label="Link existing contact"
                           value={selectedPersonToLink}
                           onChange={(e) => setSelectedPersonToLink(e.target.value)}
-                          className="flex-1 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 text-xs text-slate-900 dark:text-white"
+                          className="flex-1 h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 text-xs text-slate-900 dark:text-white"
                         >
                           <option value="">Link existing contact from CRM...</option>
                           {unlinkedPeople.map((p) => (
@@ -1297,7 +1303,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                               setSelectedPersonToLink('');
                             }
                           }}
-                          className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-50"
+                          className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-50"
                         >
                           <UserPlus className="h-3.5 w-3.5" />
                           Link
@@ -1312,7 +1318,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
             {/* TAB 2: FULL COUNTY ASSESSOR & PROBATE COURT */}
             {activeTab === 'records' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+                <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
                   <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                     Full County Assessor &amp; Tax Roll Profile
                   </h3>
@@ -1372,7 +1378,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                     </div>
                     <div>
                       <dt className="text-xs text-slate-500 dark:text-slate-400">Tax Delinquency Balance</dt>
-                      <dd className={`font-mono font-bold tabular-nums ${property.assessorData.taxDelinquencyAmount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-[#0F766E] dark:text-emerald-400'}`}>
+                      <dd className={`font-mono font-bold tabular-nums ${property.assessorData.taxDelinquencyAmount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-[#0B6B56] dark:text-[#8DF4D6]'}`}>
                         {formatCurrency(property.assessorData.taxDelinquencyAmount)}
                         {property.assessorData.delinquentYears && property.assessorData.delinquentYears !== 'Current'
                           ? ` (${property.assessorData.delinquentYears})`
@@ -1410,7 +1416,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                 </div>
 
                 <div className="space-y-6">
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-3">
+                  <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-3">
                     <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                       Full Probate Court Docket Intelligence
                     </h3>
@@ -1465,9 +1471,35 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         <dd className="font-mono text-xs">{property.executorMailingAddress}</dd>
                       </div>
                     </dl>
+
+                    <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-2">
+                      <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        Court Clerk Docket Notes &amp; Milestone Updates
+                      </p>
+                      {(property.courtClerkNotes ?? []).length === 0 ? (
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Initial petition filed ({formatDateShort(property.filingDate)}). Monitored 8x daily across 4 US zones.
+                        </p>
+                      ) : (
+                        <ul className="space-y-2">
+                          {(property.courtClerkNotes ?? []).map((note) => (
+                            <li
+                              key={note.id}
+                              className="rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#050911] p-2.5 text-xs"
+                            >
+                              <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
+                                <span>{note.author}</span>
+                                <span>{formatDateShort(note.date)}</span>
+                              </div>
+                              <p className="mt-1 text-slate-700 dark:text-slate-200 leading-relaxed">{note.note}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-3">
+                  <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
@@ -1475,7 +1507,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         </h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
                           Selected Avg: <span className="font-mono font-semibold">${selectedCompsAvgPpsf}/sqft</span> · Recomputed ARV:{' '}
-                          <span className="font-mono font-bold text-[#0F766E] dark:text-emerald-400">
+                          <span className="font-mono font-bold text-[#0B6B56] dark:text-[#8DF4D6]">
                             {formatCurrency(selectedCompsArv)}
                           </span>
                         </p>
@@ -1486,7 +1518,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           setArv(selectedCompsArv);
                           setActiveTab('underwriter');
                         }}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#0F766E] px-3 text-xs font-semibold text-white hover:bg-[#0D625B]"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#0B6B56] px-3 text-xs font-semibold text-white hover:bg-[#085443]"
                       >
                         Apply Comps ARV ({formatCurrency(selectedCompsArv)})
                       </button>
@@ -1516,7 +1548,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                                       prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
                                     )
                                   }
-                                  className="h-3.5 w-3.5 accent-[#0F766E]"
+                                  className="h-3.5 w-3.5 accent-[#0B6B56]"
                                 />
                               </td>
                               <td className="py-2 font-medium">{comp.address}</td>
@@ -1542,7 +1574,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
             {/* TAB 3: PROB8 INSTITUTIONAL MULTI-ASSET & MULTI-STRATEGY UNDERWRITER */}
             {activeTab === 'underwriter' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-5">
+                <div className="lg:col-span-7 rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
@@ -1556,16 +1588,16 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                       type="button"
                       onClick={handleRunAiBrief}
                       disabled={isLoadingBrief}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap"
                     >
-                      <Sparkles className="h-3.5 w-3.5 text-[#5EEAD4] dark:text-white" />
+                      <Sparkles className="h-3.5 w-3.5 text-[#8DF4D6] dark:text-white" />
                       {isLoadingBrief ? 'Analyzing...' : 'Generate AI Deal Brief'}
                     </button>
                   </div>
 
                   {/* Strategy Selector + Asset Class */}
                   <div className="flex flex-wrap items-center justify-between gap-3 border-y border-slate-100 dark:border-slate-800 py-3">
-                    <div className="inline-flex flex-wrap rounded-xl border border-slate-200 dark:border-slate-700 p-1 bg-slate-50 dark:bg-[#090D16] gap-1">
+                    <div className="inline-flex flex-wrap rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-1 bg-slate-50 dark:bg-[#050911] gap-1">
                       {STRATEGIES.map((s) => (
                         <button
                           key={s.id}
@@ -1573,7 +1605,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           onClick={() => setStrategy(s.id)}
                           className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                             strategy === s.id
-                              ? 'bg-[#0F766E] text-white'
+                              ? 'bg-[#0B6B56] text-white'
                               : 'text-slate-600 dark:text-slate-300'
                           }`}
                         >
@@ -1586,7 +1618,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                       aria-label="Asset Class"
                       value={assetClass}
                       onChange={(e) => setAssetClass(e.target.value as PropertyType)}
-                      className="h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs font-semibold text-slate-900 dark:text-white"
+                      className="h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs font-semibold text-slate-900 dark:text-white"
                     >
                       {ASSET_CLASSES.map((ac) => (
                         <option key={ac} value={ac}>{ac}</option>
@@ -1595,7 +1627,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                   </div>
 
                   {aiBrief && (
-                    <div className="rounded-xl border border-[#0F766E]/25 bg-[#0F766E]/5 dark:bg-emerald-950/30 p-4 text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+                    <div className="rounded-xl border border-[#0B6B56]/25 bg-[#0B6B56]/5 dark:bg-emerald-950/30 p-4 text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
                       {aiBrief}
                     </div>
                   )}
@@ -1610,7 +1642,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         type="number"
                         value={arv}
                         onChange={(e) => setArv(Number(e.target.value) || 0)}
-                        className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono text-sm tabular-nums"
+                        className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono text-sm tabular-nums"
                       />
                     </div>
                     <div>
@@ -1622,7 +1654,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         type="number"
                         value={purchaseOverride}
                         onChange={(e) => setPurchaseOverride(e.target.value)}
-                        className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono text-sm tabular-nums"
+                        className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono text-sm tabular-nums"
                       />
                     </div>
                     {assetClass !== 'Mobile Home / Trailer Park' ? (
@@ -1635,7 +1667,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           type="number"
                           value={monthlyRent}
                           onChange={(e) => setMonthlyRent(Number(e.target.value) || 0)}
-                          className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono text-sm tabular-nums"
+                          className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono text-sm tabular-nums"
                         />
                       </div>
                     ) : (
@@ -1650,7 +1682,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           onChange={(e) =>
                             setTrailerPark((p) => ({ ...p, padCount: Number(e.target.value) || 0 }))
                           }
-                          className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono text-sm tabular-nums"
+                          className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono text-sm tabular-nums"
                         />
                       </div>
                     )}
@@ -1669,7 +1701,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                             type="number"
                             value={trailerPark.lotRentPerPad}
                             onChange={(e) => setTrailerPark((p) => ({ ...p, lotRentPerPad: Number(e.target.value) || 0 }))}
-                            className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                            className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                           />
                         </div>
                         <div>
@@ -1680,7 +1712,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                             onChange={(e) =>
                               setTrailerPark((p) => ({ ...p, parkOwnedHomesCount: Number(e.target.value) || 0 }))
                             }
-                            className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                            className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                           />
                         </div>
                         <div>
@@ -1691,7 +1723,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                             onChange={(e) =>
                               setTrailerPark((p) => ({ ...p, parkOwnedHomeRent: Number(e.target.value) || 0 }))
                             }
-                            className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                            className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                           />
                         </div>
                         <div>
@@ -1702,7 +1734,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                             onChange={(e) =>
                               setTrailerPark((p) => ({ ...p, utilityExpenseRatioPct: Number(e.target.value) || 0 }))
                             }
-                            className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                            className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                           />
                         </div>
                       </div>
@@ -1717,7 +1749,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         type="number"
                         value={wholesaleBuffer}
                         onChange={(e) => setWholesaleBuffer(Number(e.target.value) || 0)}
-                        className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                        className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                       />
                     </div>
                     <div>
@@ -1729,27 +1761,27 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           type="number"
                           value={refiLtvPct}
                           onChange={(e) => setRefiLtvPct(Number(e.target.value) || 75)}
-                          className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                          className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                         />
                       ) : strategy === 'wholesale' ? (
                         <input
                           type="number"
                           value={assignmentFee}
                           onChange={(e) => setAssignmentFee(Number(e.target.value) || 0)}
-                          className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                          className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                         />
                       ) : (
                         <input
                           type="number"
                           value={holdingMonths}
                           onChange={(e) => setHoldingMonths(Number(e.target.value) || 4)}
-                          className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono"
+                          className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono"
                         />
                       )}
                     </div>
                     <div>
                       <span className="block text-slate-600 dark:text-slate-400">Total Rehab Scope</span>
-                      <p className="mt-1 h-9 flex items-center font-mono text-sm font-bold text-[#0F766E] dark:text-emerald-400">
+                      <p className="mt-1 h-9 flex items-center font-mono text-sm font-bold text-[#0B6B56] dark:text-[#8DF4D6]">
                         {formatCurrency(underwriting.totalRehab)}
                       </p>
                     </div>
@@ -1770,7 +1802,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                             key={preset.label}
                             type="button"
                             onClick={() => handleApplyRehabPreset(preset.rate)}
-                            className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090D16] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#0F766E] hover:text-[#0F766E] dark:hover:text-emerald-400"
+                            className="rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50 dark:bg-[#050911] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#0B6B56] hover:text-[#0B6B56] dark:hover:text-emerald-400"
                           >
                             {preset.label}
                           </button>
@@ -1799,7 +1831,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                             onChange={(e) =>
                               setRehabItems((prev) => ({ ...prev, [key]: Number(e.target.value) || 0 }))
                             }
-                            className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono text-xs tabular-nums"
+                            className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono text-xs tabular-nums"
                           />
                         </div>
                       ))}
@@ -1808,7 +1840,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                 </div>
 
                 {/* Right Prob8 Underwriter Output Card */}
-                <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+                <div className="lg:col-span-5 rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                       Proforma Output ({strategy.toUpperCase()})
@@ -1817,7 +1849,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                       <button
                         type="button"
                         onClick={handleExportProformaReport}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200"
                       >
                         <Download className="h-3.5 w-3.5" />
                         TXT
@@ -1825,7 +1857,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                       <button
                         type="button"
                         onClick={handleDownloadInvestorDealPacket}
-                        className="inline-flex items-center gap-1 rounded-lg bg-slate-900 dark:bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800"
                       >
                         <FileText className="h-3.5 w-3.5" />
                         Deal Packet
@@ -1833,13 +1865,13 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-slate-900 dark:bg-[#090D16] border border-slate-800 p-5 text-white">
+                  <div className="rounded-xl bg-slate-900 dark:bg-[#050911] border border-slate-800 p-5 text-white">
                     <p className="text-xs text-slate-300">
                       {strategy === 'wholesale'
                         ? 'Wholesale Max Buyer Offer (MAO)'
                         : '70% Rule Max Allowable Offer (MAO)'}
                     </p>
-                    <p className="mt-1 font-mono text-3xl font-bold text-[#5EEAD4] tabular-nums">
+                    <p className="mt-1 font-mono text-3xl font-bold text-[#8DF4D6] tabular-nums">
                       {formatCurrency(strategy === 'wholesale' ? underwriting.wholesaleMao : underwriting.mao70Rule)}
                     </p>
                     <p className="mt-1 text-xs text-slate-300 tabular-nums">
@@ -1852,7 +1884,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                       <dt className="text-xs text-slate-500 dark:text-slate-400">Net Monthly Cash Flow</dt>
                       <dd
                         className={`font-mono text-lg font-bold tabular-nums ${
-                          underwriting.monthlyCashFlow >= 0 ? 'text-[#0F766E] dark:text-emerald-400' : 'text-rose-600'
+                          underwriting.monthlyCashFlow >= 0 ? 'text-[#0B6B56] dark:text-[#8DF4D6]' : 'text-rose-600'
                         }`}
                       >
                         {formatCurrency(underwriting.monthlyCashFlow)}/mo
@@ -1884,7 +1916,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                     </div>
                     <div>
                       <dt className="text-xs text-slate-500 dark:text-slate-400">5-Yr Combined Return</dt>
-                      <dd className="font-mono text-sm font-semibold text-[#0F766E] dark:text-emerald-400 tabular-nums">
+                      <dd className="font-mono text-sm font-semibold text-[#0B6B56] dark:text-[#8DF4D6] tabular-nums">
                         {formatCurrency(underwriting.fiveYearEquityAndCashflow)}
                       </dd>
                     </div>
@@ -1896,7 +1928,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                       setOfferPrice(underwriting.mao70Rule);
                       setActiveTab('engage');
                     }}
-                    className="w-full h-11 rounded-xl bg-[#0F766E] text-sm font-semibold text-white hover:bg-[#0D625B]"
+                    className="w-full h-11 rounded-xl bg-[#0B6B56] text-sm font-semibold text-white hover:bg-[#085443]"
                   >
                     Draft LOI at {formatCurrency(underwriting.mao70Rule)}
                   </button>
@@ -1908,7 +1940,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
             {activeTab === 'engage' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-6 space-y-6">
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+                  <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                         AI Probate Outreach Scripts
@@ -1917,22 +1949,22 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         type="button"
                         onClick={handleGenerateScripts}
                         disabled={isLoadingScripts}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap"
                       >
-                        <Sparkles className="h-3.5 w-3.5 text-[#5EEAD4] dark:text-white" />
+                        <Sparkles className="h-3.5 w-3.5 text-[#8DF4D6] dark:text-white" />
                         {isLoadingScripts ? 'Writing...' : 'Tailor Scripts (Pro)'}
                       </button>
                     </div>
 
                     {scripts ? (
                       <div className="space-y-3 text-xs">
-                        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090D16] p-3.5">
+                        <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50 dark:bg-[#050911] p-3.5">
                           <p className="font-semibold mb-1">Cold-Call Script</p>
                           <p className="text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
                             {scripts.coldCallScript}
                           </p>
                         </div>
-                        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090D16] p-3.5">
+                        <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50 dark:bg-[#050911] p-3.5">
                           <p className="font-semibold mb-1">SMS Text Script</p>
                           <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{scripts.smsScript}</p>
                         </div>
@@ -1945,7 +1977,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                     )}
                   </div>
 
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+                  <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
                     <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                       Log Activity &amp; Direct Mail Dispatch
                     </h3>
@@ -1953,11 +1985,12 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
-                        if (!logSummary.trim()) return;
+                        const cleanSummary = sanitizeText(logSummary, 1000);
+                        if (!cleanSummary) return;
                         onLogEngagement({
                           propertyId: property.id,
                           channel: logChannel,
-                          summary: logSummary.trim(),
+                          summary: cleanSummary,
                         });
                         setLogSummary('');
                       }}
@@ -1967,7 +2000,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         aria-label="Activity channel"
                         value={logChannel}
                         onChange={(e) => setLogChannel(e.target.value as EngagementChannel)}
-                        className="h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs font-semibold"
+                        className="h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs font-semibold"
                       >
                         <option value="call">Phone Call</option>
                         <option value="sms">SMS Text</option>
@@ -1979,11 +2012,11 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         value={logSummary}
                         onChange={(e) => setLogSummary(e.target.value)}
                         placeholder={`Log call or note with ${property.executorName}...`}
-                        className="flex-1 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs"
+                        className="flex-1 h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs"
                       />
                       <button
                         type="submit"
-                        className="h-10 rounded-xl bg-[#0F766E] px-4 text-xs font-semibold text-white hover:bg-[#0D625B]"
+                        className="h-10 rounded-xl bg-[#0B6B56] px-4 text-xs font-semibold text-white hover:bg-[#085443]"
                       >
                         Log
                       </button>
@@ -1994,14 +2027,14 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                           USPS Direct Mail (To: {property.executorMailingAddress})
                         </span>
-                        {mailStatus && <span className="text-xs font-semibold text-[#0F766E] dark:text-emerald-400">{mailStatus}</span>}
+                        {mailStatus && <span className="text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">{mailStatus}</span>}
                       </div>
                       <div className="flex gap-2">
                         <select
                           aria-label="Direct mail template"
                           value={mailTemplate}
                           onChange={(e) => setMailTemplate(e.target.value)}
-                          className="flex-1 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs"
+                          className="flex-1 h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs"
                         >
                           <option>Probate Sensitive Empathy Letter</option>
                           <option>Yellow Letter Handwritten Postcard</option>
@@ -2010,7 +2043,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         <button
                           type="button"
                           onClick={handleDispatchMail}
-                          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap"
+                          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#08101C] dark:bg-[#4ECBA8] dark:text-[#050911] px-4 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap"
                         >
                           <Mail className="h-3.5 w-3.5" />
                           Send Mail
@@ -2025,7 +2058,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           Send Email via Connected Account ({(emailConfig?.provider ?? 'mailto').toUpperCase()})
                         </span>
                         {emailSendStatus && (
-                          <span className="text-xs font-semibold text-[#0F766E] dark:text-emerald-400">
+                          <span className="text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">
                             {emailSendStatus}
                           </span>
                         )}
@@ -2037,7 +2070,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           value={emailTo}
                           onChange={(e) => setEmailTo(e.target.value)}
                           placeholder="Executor or attorney email..."
-                          className="h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs"
+                          className="h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs"
                         />
                         <input
                           type="text"
@@ -2045,7 +2078,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           value={emailSubject}
                           onChange={(e) => setEmailSubject(e.target.value)}
                           placeholder="Subject..."
-                          className="h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs"
+                          className="h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs"
                         />
                       </div>
                       <textarea
@@ -2053,12 +2086,12 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         aria-label="Email message body"
                         value={emailBody}
                         onChange={(e) => setEmailBody(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] p-2.5 text-xs"
+                        className="w-full rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] p-2.5 text-xs"
                       />
                       <button
                         type="submit"
                         disabled={isSendingEmail}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0F766E] px-4 text-xs font-semibold text-white hover:bg-[#0D625B]"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B6B56] px-4 text-xs font-semibold text-white hover:bg-[#085443]"
                       >
                         <Send className="h-3.5 w-3.5" />
                         {isSendingEmail ? 'Sending Email...' : 'Send Email & Log to Timeline'}
@@ -2074,7 +2107,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                       ) : (
                         <ul className="space-y-2">
                           {engagements.map((eng) => (
-                            <li key={eng.id} className="rounded-lg bg-slate-50 dark:bg-[#090D16] px-3 py-2 text-xs">
+                            <li key={eng.id} className="rounded-lg bg-slate-50 dark:bg-[#050911] px-3 py-2 text-xs">
                               <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                                 <span className="font-semibold uppercase text-slate-700 dark:text-slate-200">{eng.channel}</span>
                                 <span>{formatDateShort(eng.createdAt)}</span>
@@ -2089,13 +2122,13 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                 </div>
 
                 {/* Right: Localized LOI & Contract Generator */}
-                <div className="lg:col-span-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+                <div className="lg:col-span-6 rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                       Localized LOI &amp; {property.state} Contract Generator
                     </h3>
                     {docSavedNotice && (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] dark:text-emerald-400">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">
                         <Check className="h-3.5 w-3.5" />
                         {docSavedNotice}
                       </span>
@@ -2111,7 +2144,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         id="doc-type"
                         value={docType}
                         onChange={(e) => setDocType(e.target.value as 'loi' | 'purchase_contract')}
-                        className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-xs font-semibold"
+                        className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-xs font-semibold"
                       >
                         <option value="loi">Letter of Intent (LOI)</option>
                         <option value="purchase_contract">{property.state} Probate Purchase Contract</option>
@@ -2126,7 +2159,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         type="number"
                         value={offerPrice}
                         onChange={(e) => setOfferPrice(Number(e.target.value) || 0)}
-                        className="mt-1 w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono text-xs tabular-nums"
+                        className="mt-1 w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono text-xs tabular-nums"
                       />
                     </div>
                     <div className="flex items-end gap-2">
@@ -2134,7 +2167,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                         type="button"
                         onClick={handleGenerateLocalizedDocument}
                         disabled={isGeneratingDoc}
-                        className="flex-1 h-10 rounded-xl bg-[#0F766E] px-3 text-xs font-semibold text-white hover:bg-[#0D625B] whitespace-nowrap"
+                        className="flex-1 h-10 rounded-xl bg-[#0B6B56] px-3 text-xs font-semibold text-white hover:bg-[#085443] whitespace-nowrap"
                       >
                         {isGeneratingDoc ? 'Generating...' : 'Generate & Save'}
                       </button>
@@ -2146,7 +2179,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                     value={generatedDoc}
                     onChange={(e) => setGeneratedDoc(e.target.value)}
                     rows={14}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090D16] p-3.5 font-mono text-xs text-slate-800 dark:text-slate-200 leading-relaxed focus:border-[#0F766E] focus:outline-none"
+                    className="w-full rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-slate-50 dark:bg-[#050911] p-3.5 font-mono text-xs text-slate-800 dark:text-slate-200 leading-relaxed focus:border-[#0B6B56] focus:outline-none"
                   />
 
                   <div className="flex items-center justify-between gap-3">
@@ -2156,7 +2189,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                     <button
                       type="button"
                       onClick={handleDownloadDocument}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Download Document
@@ -2172,12 +2205,12 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
             {activeTab === 'resources' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-6 space-y-6">
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+                  <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-4">
                     <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                       {countyResources.county}, {countyResources.state} Officials &amp; Portals
                     </h3>
                     <div className="space-y-4 text-sm">
-                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+                      <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-4">
                         <p className="font-semibold">{countyResources.probateCourtClerk.officeName}</p>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           {countyResources.probateCourtClerk.address} · Est. Filing Fee:{' '}
@@ -2187,12 +2220,12 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           href={countyResources.probateCourtClerk.portalUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-2 inline-block text-xs font-semibold text-[#0F766E] dark:text-emerald-400 hover:underline"
+                          className="mt-2 inline-block text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6] hover:underline"
                         >
                           Open County Probate Docket Search &rarr;
                         </a>
                       </div>
-                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+                      <div className="rounded-xl border border-[#E2EBEB] dark:border-[#172A46] p-4">
                         <p className="font-semibold">{countyResources.taxAssessor.officeName}</p>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           {countyResources.taxAssessor.millageSummary}
@@ -2201,17 +2234,52 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                           href={countyResources.taxAssessor.portalUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-2 inline-block text-xs font-semibold text-[#0F766E] dark:text-emerald-400 hover:underline"
+                          className="mt-2 inline-block text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6] hover:underline"
                         >
                           Open County Assessor Parcel Portal &rarr;
                         </a>
+                      </div>
+                      <div className="rounded-xl border border-[#0B6B56]/30 dark:border-[#4ECBA8]/30 bg-[#F6F9FA] dark:bg-[#050911] p-4 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-semibold text-slate-900 dark:text-white">
+                            {countyResources.sheriffSale.officeName}
+                          </p>
+                          <span className="font-mono text-[11px] font-semibold text-[#0B6B56] dark:text-[#8DF4D6]">
+                            {countyResources.sheriffSale.typicalSaleDuration}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                          {countyResources.sheriffSale.statutorySchedule}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                          <span className="font-semibold text-slate-700 dark:text-slate-200">Bidder Registration:</span>{' '}
+                          {countyResources.sheriffSale.registrationRequirement}
+                        </p>
+                        <div className="flex flex-wrap gap-3 pt-1">
+                          <a
+                            href={countyResources.sheriffSale.portalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-block text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6] hover:underline"
+                          >
+                            Open Sheriff Sale Portal &rarr;
+                          </a>
+                          <a
+                            href={countyResources.sheriffSale.registrationUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-block text-xs font-semibold text-[#0B6B56] dark:text-[#8DF4D6] hover:underline"
+                          >
+                            Official Bidder Registration &rarr;
+                          </a>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 <div className="lg:col-span-6 space-y-6">
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-3">
+                  <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-3">
                     <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                       {countyResources.state} Probate Process Rules &amp; Timelines
                     </h3>
@@ -2235,7 +2303,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                     </dl>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-3">
+                  <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 space-y-3">
                     <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                       Fillable Local Real Estate &amp; Probate Forms
                     </h3>
@@ -2261,7 +2329,7 @@ export const PropertyDossierModal: React.FC<PropertyDossierModalProps> = ({
                               a.click();
                               URL.revokeObjectURL(url);
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shrink-0"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shrink-0"
                           >
                             <FileText className="h-3.5 w-3.5" />
                             Download

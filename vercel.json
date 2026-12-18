@@ -9,7 +9,7 @@
       "destination": "/api/index.ts"
     },
     {
-      "source": "/((?!api|assets|manifest.webmanifest|sw.js|workbox-.*|.*\\..*).*)",
+      "source": "/((?!api|assets|manifest.webmanifest|sw.js|workbox-.*|robots\\.txt|.*\\..*).*)",
       "destination": "/index.html"
     }
   ],
@@ -19,16 +19,24 @@
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
       ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
     }
   ],
   "crons": [
-    {
-      "path": "/api/county-sync?slot=Morning+11AM+Sync",
-      "schedule": "0 16 * * 1-5"
-    },
-    {
-      "path": "/api/county-sync?slot=Afternoon+3PM+Sync",
-      "schedule": "0 20 * * 1-5"
-    }
+    { "path": "/api/county-sync?tz=ET&slot=11AM+ET", "schedule": "0 16 * * 1-5" },
+    { "path": "/api/county-sync?tz=CT&slot=11AM+CT", "schedule": "0 17 * * 1-5" },
+    { "path": "/api/county-sync?tz=MT&slot=11AM+MT", "schedule": "0 18 * * 1-5" },
+    { "path": "/api/county-sync?tz=PT&slot=11AM+PT", "schedule": "0 19 * * 1-5" },
+    { "path": "/api/county-sync?tz=ET&slot=4PM+ET", "schedule": "0 21 * * 1-5" },
+    { "path": "/api/county-sync?tz=CT&slot=4PM+CT", "schedule": "0 22 * * 1-5" },
+    { "path": "/api/county-sync?tz=MT&slot=4PM+MT", "schedule": "0 23 * * 1-5" },
+    { "path": "/api/county-sync?tz=PT&slot=4PM+PT", "schedule": "0 0 * * 2-6" }
   ]
 }

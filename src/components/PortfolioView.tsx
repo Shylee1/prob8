@@ -131,7 +131,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
   if (assets.length === 0 && !showAddModal) {
     return (
       <div className="mx-auto max-w-2xl py-16 px-4 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0F766E]/10 dark:bg-emerald-500/15 text-[#0F766E] dark:text-emerald-400">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0B6B56]/10 dark:bg-[#4ECBA8]/15 text-[#0B6B56] dark:text-[#8DF4D6]">
           <Building className="h-7 w-7" />
         </div>
         <h2 className="mt-5 font-display text-2xl font-bold text-slate-900 dark:text-white">
@@ -143,7 +143,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
-          className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-[#0F766E] px-5 text-sm font-semibold text-white hover:bg-[#0D625B]"
+          className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-[#0B6B56] px-5 text-sm font-semibold text-white hover:bg-[#085443]"
         >
           <Plus className="h-4 w-4" />
           Add Owned Property
@@ -157,7 +157,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <TrendingUp className="h-5 w-5 text-[#0F766E] dark:text-emerald-400" />
+            <TrendingUp className="h-5 w-5 text-[#0B6B56] dark:text-[#8DF4D6]" />
             Portfolio Asset &amp; Cash-Flow Rollup ({assets.length})
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -168,7 +168,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F766E] px-4 text-xs font-semibold text-white hover:bg-[#0D625B]"
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0B6B56] px-4 text-xs font-semibold text-white hover:bg-[#085443]"
         >
           <Plus className="h-4 w-4" />
           Add Owned Asset
@@ -177,35 +177,35 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
+        <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Portfolio Value</p>
           <p className="mt-1 font-mono text-lg font-bold text-slate-900 dark:text-white tabular-nums">
             {formatCurrency(metrics.totalValue)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
+        <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Net Equity</p>
-          <p className="mt-1 font-mono text-lg font-bold text-[#0F766E] dark:text-emerald-400 tabular-nums">
+          <p className="mt-1 font-mono text-lg font-bold text-[#0B6B56] dark:text-[#8DF4D6] tabular-nums">
             {formatCurrency(metrics.totalEquity)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
+        <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Total Debt</p>
           <p className="mt-1 font-mono text-lg font-bold text-slate-900 dark:text-white tabular-nums">
             {formatCurrency(metrics.totalLoan)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
+        <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Monthly Cash Flow</p>
           <p
             className={`mt-1 font-mono text-lg font-bold tabular-nums ${
-              metrics.monthlyCashFlow >= 0 ? 'text-[#0F766E] dark:text-emerald-400' : 'text-rose-600'
+              metrics.monthlyCashFlow >= 0 ? 'text-[#0B6B56] dark:text-[#8DF4D6]' : 'text-rose-600'
             }`}
           >
             {formatCurrency(metrics.monthlyCashFlow)}/mo
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
+        <div className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Cap Rate · Occupancy</p>
           <p className="mt-1 font-mono text-lg font-bold text-slate-900 dark:text-white tabular-nums">
             {metrics.weightedCapRate}% · {metrics.avgOccupancy}%
@@ -221,7 +221,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           return (
             <article
               key={asset.id}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3"
+              className="rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-5 space-y-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -248,14 +248,14 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   <span className="text-slate-500 dark:text-slate-400">Value / Equity</span>
                   <p className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
                     {formatCurrency(asset.currentValue)} ·{' '}
-                    <span className="text-[#0F766E] dark:text-emerald-400">{formatCurrency(equity)}</span>
+                    <span className="text-[#0B6B56] dark:text-[#8DF4D6]">{formatCurrency(equity)}</span>
                   </p>
                 </div>
                 <div>
                   <span className="text-slate-500 dark:text-slate-400">Net Cash Flow</span>
                   <p
                     className={`font-mono font-bold tabular-nums ${
-                      netCash >= 0 ? 'text-[#0F766E] dark:text-emerald-400' : 'text-rose-600'
+                      netCash >= 0 ? 'text-[#0B6B56] dark:text-[#8DF4D6]' : 'text-rose-600'
                     }`}
                   >
                     {formatCurrency(netCash)}/mo
@@ -279,7 +279,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           aria-label="Add Owned Asset"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-xl">
+          <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#08101C] p-6 shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
                 Add Owned Property to Portfolio
@@ -307,7 +307,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="1420 Sycamore Ave"
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
@@ -318,7 +318,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     id="portfolio-asset-class"
                     value={assetClass}
                     onChange={(e) => setAssetClass(e.target.value as PropertyType)}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2 text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2 text-slate-900 dark:text-white"
                   >
                     {ASSET_CLASSES.map((c) => (
                       <option key={c} value={c}>{c}</option>
@@ -340,7 +340,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     value={zip}
                     onChange={(e) => void handleZipChange(e.target.value)}
                     placeholder="43206"
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 font-mono text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 font-mono text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
@@ -354,7 +354,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="Columbus"
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
@@ -369,7 +369,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     value={state}
                     onChange={(e) => setState(e.target.value.toUpperCase())}
                     placeholder="OH"
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-3 uppercase text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-3 uppercase text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
@@ -381,13 +381,13 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     type="date"
                     value={acquisitionDate}
                     onChange={(e) => setAcquisitionDate(e.target.value)}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2 text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2 text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
 
               {zipHint && (
-                <p className="text-[11px] font-medium text-[#0F766E] dark:text-emerald-400">
+                <p className="text-[11px] font-medium text-[#0B6B56] dark:text-[#8DF4D6]">
                   {zipHint}
                 </p>
               )}
@@ -399,7 +399,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     type="number"
                     value={purchasePrice}
                     onChange={(e) => setPurchasePrice(e.target.value)}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
@@ -408,7 +408,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     type="number"
                     value={currentValue}
                     onChange={(e) => setCurrentValue(e.target.value)}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
@@ -417,7 +417,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     type="number"
                     value={loanBalance}
                     onChange={(e) => setLoanBalance(e.target.value)}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
@@ -426,7 +426,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     type="number"
                     value={monthlyRent}
                     onChange={(e) => setMonthlyRent(e.target.value)}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
@@ -435,7 +435,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     type="number"
                     value={monthlyExpenses}
                     onChange={(e) => setMonthlyExpenses(e.target.value)}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
@@ -444,7 +444,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     type="number"
                     value={occupancyPct}
                     onChange={(e) => setOccupancyPct(e.target.value)}
-                    className="mt-1 w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] px-2.5 font-mono text-slate-900 dark:text-white"
+                    className="mt-1 w-full h-9 rounded-lg border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] px-2.5 font-mono text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
@@ -453,13 +453,13 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="h-9 rounded-xl border border-slate-200 dark:border-slate-700 px-4 font-semibold text-slate-700 dark:text-slate-300"
+                  className="h-9 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] px-4 font-semibold text-slate-700 dark:text-slate-300"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="h-9 rounded-xl bg-[#0F766E] px-5 font-semibold text-white hover:bg-[#0D625B]"
+                  className="h-9 rounded-xl bg-[#0B6B56] px-5 font-semibold text-white hover:bg-[#085443]"
                 >
                   Save Asset
                 </button>

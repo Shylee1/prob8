@@ -2,12 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyLocalTransactionRefund,
-  detectLemonSqueezyMode,
   filterAndSortSupportTickets,
   findRefundableTransactionForTicket,
-  normalizeLemonSqueezyOrders,
-  normalizeLemonSqueezyStores,
-  normalizeLemonSqueezySubscriptions,
   validateSupportTicketInput,
 } from './supportAndRefunds.ts';
 import type { LedgerTransaction, SupportTicket } from '../types.ts';
@@ -95,17 +91,17 @@ test('findRefundableTransactionForTicket & applyLocalTransactionRefund mark ledg
       userId: 'u2',
       userEmail: 'investor@example.com',
       plan: 'Prob8 Pro ($79/mo)',
-      processor: 'lemonsqueezy',
+      processor: 'paddle',
       grossUsd: 79,
       feeUsd: 4.45,
       netUsd: 74.55,
       status: 'paid',
-      externalOrderId: 'ls-ord-998',
+      externalOrderId: 'ord-998',
     },
   ];
 
   const match = findRefundableTransactionForTicket(
-    { userEmail: 'investor@example.com', relatedOrderId: 'ls-ord-998' },
+    { userEmail: 'investor@example.com', relatedOrderId: 'ord-998' },
     txns
   );
   assert.ok(match);
@@ -124,74 +120,4 @@ test('findRefundableTransactionForTicket & applyLocalTransactionRefund mark ledg
   // Re-applying should be idempotent (no double refund)
   const second = applyLocalTransactionRefund(res.transactions, { transactionId: match!.id });
   assert.equal(second.refundedTransaction, null);
-});
-
-test('Lemon Squeezy JSON:API normalizers parse stores, orders, subscriptions and mode cleanly', () => {
-  const stores = normalizeLemonSqueezyStores({
-    data: [
-      {
-        id: '9001',
-        attributes: {
-          name: 'Prob8 Store',
-          slug: 'prob8',
-          domain: 'prob8.lemonsqueezy.com',
-          url: 'https://prob8.lemonsqueezy.com',
-          currency: 'USD',
-          plan: 'fresh',
-          country_nicename: 'United States',
-        },
-      },
-    ],
-  });
-  assert.equal(stores[0].slug, 'prob8');
-
-  const orders = normalizeLemonSqueezyOrders({
-    data: [
-      {
-        id: '42001',
-        attributes: {
-          order_number: 1001,
-          user_name: 'Jane Investor',
-          user_email: 'jane@example.com',
-          total: 7900,
-          total_formatted: '$79.00',
-          refunded: false,
-          refunded_amount: 0,
-          status: 'paid',
-          status_formatted: 'Paid',
-          test_mode: true,
-          first_order_item: { product_name: 'Prob8 Pro', variant_name: 'Monthly' },
-          urls: { receipt: 'https://app.lemonsqueezy.com/my-orders/1001' },
-          created_at: '2026-11-14T12:00:00Z',
-        },
-      },
-    ],
-  });
-  assert.equal(orders[0].totalUsd, 79);
-  assert.equal(orders[0].testMode, true);
-  assert.equal(orders[0].productName, 'Prob8 Pro');
-
-  const subs = normalizeLemonSqueezySubscriptions({
-    data: [
-      {
-        id: '88001',
-        attributes: {
-          store_id: 9001,
-          order_id: 42001,
-          user_name: 'Jane Investor',
-          user_email: 'jane@example.com',
-          product_name: 'Prob8 Pro',
-          variant_name: 'Monthly',
-          status: 'active',
-          status_formatted: 'Active',
-          test_mode: true,
-          cancelled: false,
-          renews_at: '2026-12-14T12:00:00Z',
-          created_at: '2026-11-14T12:00:00Z',
-        },
-      },
-    ],
-  });
-  assert.equal(subs[0].status, 'active');
-  assert.equal(detectLemonSqueezyMode({ orders, subscriptions: subs }), 'test');
 });

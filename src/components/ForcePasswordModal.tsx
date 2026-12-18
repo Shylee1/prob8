@@ -61,7 +61,7 @@ export const ForcePasswordModal: React.FC<ForcePasswordModalProps> = ({
       aria-label="Mandatory Security Password Update"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
     >
-      <div className="w-full max-w-md rounded-2xl border border-amber-500/40 bg-white dark:bg-[#111827] p-6 shadow-2xl space-y-4">
+      <div className="w-full max-w-md rounded-2xl border border-amber-500/40 bg-white dark:bg-[#08101C] p-6 shadow-2xl space-y-4">
         <div className="flex items-start gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
             <ShieldAlert className="h-6 w-6" />
@@ -95,7 +95,7 @@ export const ForcePasswordModal: React.FC<ForcePasswordModalProps> = ({
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] pl-9 pr-3 text-sm text-slate-900 dark:text-white"
+                className="w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] pl-9 pr-3 text-sm text-slate-900 dark:text-white"
               />
             </div>
           </div>
@@ -112,7 +112,7 @@ export const ForcePasswordModal: React.FC<ForcePasswordModalProps> = ({
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#090D16] pl-9 pr-3 text-sm text-slate-900 dark:text-white"
+                className="w-full h-10 rounded-xl border border-[#E2EBEB] dark:border-[#172A46] bg-white dark:bg-[#050911] pl-9 pr-3 text-sm text-slate-900 dark:text-white"
               />
             </div>
           </div>
@@ -120,7 +120,7 @@ export const ForcePasswordModal: React.FC<ForcePasswordModalProps> = ({
           <button
             type="submit"
             disabled={isSaving}
-            className="w-full h-11 rounded-xl bg-[#0F766E] text-sm font-semibold text-white hover:bg-[#0D625B] disabled:opacity-60"
+            className="w-full h-11 rounded-xl bg-[#0B6B56] text-sm font-semibold text-white hover:bg-[#085443] disabled:opacity-60"
           >
             {isSaving ? 'Updating Security Credentials...' : 'Save Strong Password & Unlock Prob8'}
           </button>

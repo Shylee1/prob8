@@ -44,13 +44,13 @@ AS $$
   LIMIT LEAST(GREATEST(p_limit, 1), 200);
 $$;
 
--- 3. Multi-Processor Payment Transactions Ledger (Lemon Squeezy, Paddle, Square, Authorize.Net, PayPal)
+-- 3. Multi-Processor Payment Transactions Ledger (Paddle, Square, Authorize.Net, PayPal)
 CREATE TABLE IF NOT EXISTS public.payment_transactions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   user_email text NOT NULL,
   plan text NOT NULL,
-  processor text NOT NULL CHECK (processor IN ('lemonsqueezy', 'paddle', 'square', 'authorizenet', 'paypal', 'admin_grant')),
+  processor text NOT NULL CHECK (processor IN ('paddle', 'square', 'authorizenet', 'paypal', 'admin_grant')),
   promo_code text,
   gross_usd numeric(10, 2) NOT NULL DEFAULT 0,
   fee_usd numeric(10, 2) NOT NULL DEFAULT 0,

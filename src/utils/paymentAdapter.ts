@@ -17,14 +17,6 @@ export interface ProcessorMeta {
 
 export const PAYMENT_PROCESSORS: ProcessorMeta[] = [
   {
-    id: 'lemonsqueezy',
-    name: 'Lemon Squeezy',
-    typeLabel: 'Merchant of Record',
-    feePct: 0.05,
-    feeFixedUsd: 0.5,
-    freezeRiskNote: 'Handles global SaaS sales tax/VAT automatically with predictable SaaS payouts.',
-  },
-  {
     id: 'paddle',
     name: 'Paddle',
     typeLabel: 'Merchant of Record',
@@ -258,30 +250,13 @@ Affiliate must clearly and conspicuously disclose material connections ("I may e
 
 export interface ReferralAttribution {
   refCode?: string;
-  lemonSqueezyAffId?: string;
 }
 
 export function extractReferralParams(search: string): ReferralAttribution {
   const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
   const rawRef = params.get('ref')?.trim();
-  const rawAff = params.get('aff')?.trim();
   return {
     refCode: rawRef ? rawRef.toUpperCase() : undefined,
-    lemonSqueezyAffId: rawAff || undefined,
   };
-}
-
-export function getLemonSqueezyAffiliateId(win?: unknown): string | undefined {
-  const target = (win ?? (typeof window !== 'undefined' ? window : undefined)) as
-    | { LemonSqueezy?: { Affiliate?: { GetId?: () => unknown } } }
-    | undefined;
-  try {
-    const id = target?.LemonSqueezy?.Affiliate?.GetId?.();
-    if (typeof id === 'string' && id.trim()) return id.trim();
-    if (typeof id === 'number' && Number.isFinite(id)) return String(id);
-  } catch {
-    // ignore if LemonSqueezy affiliate script has not initialized
-  }
-  return undefined;
 }
 
